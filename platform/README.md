@@ -23,7 +23,7 @@ npm run preview
 - IndexedDB persistence for profiles, memories and per-player question answers.
 - Supabase anonymous authentication and cloud sync when enabled for the browser session.
 - Row Level Security on user-owned database records.
-- 60 categorized starter questions across ten categories.
+- 200 categorized starter questions across ten categories (free-text response in this phase).
 - Private-by-default answers with explicit opt-in sharing labels.
 - Local two-player answer comparison that only displays answers both players marked shared.
 - Memory journal create/list/delete.
@@ -41,4 +41,4 @@ npm run preview
 
 ## Planned follow-on work
 
-Question formats beyond free text, larger question library, secure invite-code pairing, server-enforced shared-memory access, export/import recovery, media gallery, 2D game runtime, co-op missions and optional AI services.
+Choice, ranking and scale question formats, secure invite-code pairing, server-enforced shared-memory access, export/import recovery, media gallery, 2D game runtime, co-op missions and optional AI services.
