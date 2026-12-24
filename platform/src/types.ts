@@ -16,3 +16,11 @@ export type MemoryRecord = {
 };
 
 export type AppId = 'overview' | 'memories' | 'questions' | 'games' | 'terminal' | 'settings';
+export type QuestionAnswer = {
+  id: string;
+  profileId: string;
+  questionId: string;
+  answer: string;
+  visibility: 'private' | 'shared';
+  updatedAt: string;
+};
