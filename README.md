@@ -28,6 +28,7 @@ Open **Creator Studio** from the desktop, Start menu or Quick Launch.
 - **Timeline:** add, edit, delete and reorder up to 40 chapters.
 - **Memory Cards:** add, edit and delete up to 30 text-based cards displayed in Memory Archive. Uploaded photos stay in their separate photo archive.
 - **Main Letter:** edit the greeting, body and signature displayed in Letters for You.
+- Creator Studio tabs support Left/Right arrow navigation plus Home/End and expose tab/panel relationships to assistive technology.
 - Editable content is rendered as text, not injected as HTML.
 
 Content is saved in this browser under the same origin. There is no cloud account or automatic synchronization in this version.

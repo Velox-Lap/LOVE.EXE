@@ -3,6 +3,7 @@
 ## 6.0 — Creator Studio Release
 - Added Creator Studio for editing Timeline chapters, Memory Archive story cards and the main letter without editing source files.
 - Added safe text-only rendering with bounded field lengths and item counts.
+- Added semantic Creator Studio tabs with keyboard arrow navigation and explicit panel relationships.
 - Added story content to Content Pack v3 while retaining support for legacy v1/v2 imports.
 - Added Creator Studio launchers to the desktop, Start menu, Quick Launch and Terminal.
 - Added 192px/512px PWA PNG fallbacks plus an SVG app icon; verified the declared raster dimensions and included all icons and Creator Studio CSS in the Service Worker app shell.
