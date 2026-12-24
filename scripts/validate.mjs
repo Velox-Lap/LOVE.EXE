@@ -75,7 +75,8 @@ for (const [file, marker] of [
   ['index.html','id="creatorMemoryForm"'],
   ['index.html','id="creatorLetterForm"'],
   ['index.html','href="creator-studio.css"'],
-  ['app.js','version: 3']
+  ['app.js','version: 3'],
+  ['app.js','Memory card order updated.']
 ]) {
   if (!read(file).includes(marker)) fail(`Required feature marker missing: ${marker}`);
   else pass(`Feature marker present: ${marker}`);

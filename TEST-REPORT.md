@@ -30,7 +30,7 @@ The validation script checks HTML ID uniqueness, local HTML resources, manifest 
 
 - [ ] Complete the Birthday Protocol from POWER ON to Desktop.
 - [ ] Add, edit, delete and reorder Timeline chapters.
-- [ ] Add, edit and delete Memory Cards; verify Memory Archive updates.
+- [ ] Add, edit, delete and reorder Memory Cards; verify Memory Archive updates.
 - [ ] Edit the main letter; verify Letters for You updates.
 - [ ] Export Content Pack v3 and import it into another browser profile.
 - [ ] Import a legacy v1/v2 pack and verify the starter story remains available.

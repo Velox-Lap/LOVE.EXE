@@ -706,14 +706,19 @@
     const renderMemoryEditor=()=>{
       memoryList.replaceChildren();
       if(!currentStory.memories.length){const empty=document.createElement('p');empty.className='creator-empty';empty.textContent='No memory cards yet. Add a card to begin the archive.';memoryList.append(empty);}
-      currentStory.memories.forEach(item=>{
+      currentStory.memories.forEach((item,index)=>{
         const row=document.createElement('article');row.className='creator-item';
         const copy=document.createElement('div');copy.className='creator-item-copy';
         const eyebrow=document.createElement('small');eyebrow.textContent=item.tag;
         const heading=document.createElement('strong');heading.textContent=`${item.art} ${item.title}`;
         const description=document.createElement('p');description.textContent=item.text;copy.append(eyebrow,heading,description);
         const actions=document.createElement('div');actions.className='creator-item-actions';
-        [['edit','EDIT'],['delete','DELETE']].forEach(([action,label])=>{const button=document.createElement('button');button.type='button';button.className=action==='delete'?'pixel-button pixel-button-light creator-delete':'pixel-button pixel-button-light';button.dataset.memoryAction=action;button.dataset.storyId=item.id;button.textContent=label;button.setAttribute('aria-label',`${label} ${item.title}`);actions.append(button);});
+        [['edit','EDIT'],['up','↑'],['down','↓'],['delete','DELETE']].forEach(([action,label])=>{
+          const button=document.createElement('button');button.type='button';button.className=action==='delete'?'pixel-button pixel-button-light creator-delete':'pixel-button pixel-button-light';
+          button.dataset.memoryAction=action;button.dataset.storyId=item.id;button.textContent=label;
+          button.disabled=(action==='up'&&index===0)||(action==='down'&&index===currentStory.memories.length-1);
+          button.setAttribute('aria-label',`${label} ${item.title}`);actions.append(button);
+        });
         row.append(copy,actions);memoryList.append(row);
       });
     };
@@ -732,6 +737,12 @@
       const items=[...currentStory.memories];
       if(button.dataset.memoryAction==='edit'){const item=items[index];Object.entries(mf).forEach(([key,field])=>{field.value=item[key]||'';});$('#creatorMemoryCancel',win).hidden=false;$('#creatorMemorySave',win).textContent='SAVE CHANGES';mf.title.focus();}
       else if(button.dataset.memoryAction==='delete'){if(!window.confirm(`Delete the memory card “${items[index].title}”?`))return;items.splice(index,1);if(saveStory({...currentStory,memories:items},'The memory card was removed.')){resetMemory();renderMemoryEditor();}}
+      else {
+        const target = button.dataset.memoryAction === 'up' ? index - 1 : index + 1;
+        if (target < 0 || target >= items.length) return;
+        [items[index], items[target]] = [items[target], items[index]];
+        if (saveStory({ ...currentStory, memories: items }, 'Memory card order updated.')) renderMemoryEditor();
+      }
     });
 
     $('#creatorLetterForm',win).addEventListener('submit',(event)=>{
