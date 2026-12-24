@@ -3,6 +3,7 @@ export type PlayerProfile = {
   displayName: string;
   avatar: string;
   createdAt: string;
+  ownerId?: string;
 };
 
 export type MemoryRecord = {
