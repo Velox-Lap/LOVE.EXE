@@ -29,6 +29,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - Free-text, single-choice, multi-choice, visual image-choice, scale and ranking answer controls.
 - Private-by-default question answers and memories, with explicit shared visibility.
 - One-time, high-entropy invite tokens for two-account pairing; the database stores only token hashes.
+- Private two-player text messaging with Supabase Realtime, sender-only deletion and RLS-enforced pair membership.
 - Server-enforced RLS for paired-player shared reads; private records remain owner-only and shared records are read-only to the other account.
 - Local media gallery for image and audio files, capped at 50 files per profile and 15 MB per file.
 - Local Music Player for uploaded audio files.
@@ -62,7 +63,8 @@ Automated tests cover question-bank integrity, supported answer schemas, sequenc
 
 - Cloud media upload and cross-device media sharing.
 - Account recovery, unpairing, and identity transfer.
-- Realtime co-op world, chat and synchronized multiplayer.
+- Realtime co-op world and synchronized multiplayer.
+- Voice-message recording and attachment sharing.
 - Larger pixel RPG world, branching NPC dialogue, more quests, save slots and co-op.
 - Sandboxed code execution, advanced database query console and additional virtual desktop utilities.
 - Real AI integrations or external notifications.
