@@ -73,6 +73,12 @@ export default function App() {
   const [inviteCode, setInviteCode] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [pairBusy, setPairBusy] = useState(false);
+  const [sequenceTarget, setSequenceTarget] = useState<number[]>([]);
+  const [sequenceVisible, setSequenceVisible] = useState(false);
+  const [sequenceInput, setSequenceInput] = useState('');
+  const [sequenceResult, setSequenceResult] = useState('Initialize a sequence challenge.');
+  const [labChoice, setLabChoice] = useState('');
+  const [labSolved, setLabSolved] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -231,6 +237,28 @@ export default function App() {
     await storage.setActiveProfile(profile.id);
     setActiveProfile(profile);
     setActiveApp('overview');
+  }
+
+  function startSequenceGame() {
+    const pattern = Array.from({ length: 5 }, () => Math.floor(Math.random() * 4) + 1);
+    setSequenceTarget(pattern);
+    setSequenceInput('');
+    setSequenceResult('Memorize the sequence. It will hide shortly.');
+    setSequenceVisible(true);
+    window.setTimeout(() => setSequenceVisible(false), 3500);
+  }
+
+  function checkSequenceGame() {
+    if (sequenceInput === sequenceTarget.join('')) {
+      setSequenceResult('SEQUENCE MATCHED. Challenge cleared.');
+    } else {
+      setSequenceResult('Not quite. Try the pattern again or generate a new one.');
+    }
+  }
+
+  function submitLabAnswer() {
+    if (labChoice === 'auth-burst') setLabSolved(true);
+    else setLabSolved(false);
   }
 
   async function addMedia(event: React.ChangeEvent<HTMLInputElement>) {
@@ -439,7 +467,11 @@ export default function App() {
           </div>
         </section>}
 
-        {activeApp === 'games' && <section className="games-grid"><article className="game-card"><div className="game-icon">⌗</div><div className="eyebrow">LOGIC / 001</div><h2>Signal Sequence</h2><p>Remember a short sequence and repeat it. This first platform slice includes a small playable logic prompt.</p><button onClick={() => showToast('Mini-game runtime is scheduled for Phase 4.')}>INITIALIZE GAME ↗</button></article><article className="game-card"><div className="game-icon">⌘</div><div className="eyebrow">TECH LAB / 002</div><h2>Cybersecurity Lab</h2><p>Analyze synthetic event logs and find anomalies. All challenges use fictional training data.</p><button onClick={() => showToast('Synthetic lab scenarios are scheduled for Phase 4.')}>OPEN SAFE LAB ↗</button></article><article className="game-card"><div className="game-icon">⟲</div><div className="eyebrow">CO-OP / 003</div><h2>Two-player missions</h2><p>Cooperative puzzles and shared-world actions will arrive with cloud pairing and multiplayer.</p><button onClick={() => showToast('Co-op is scheduled after pairing and authorization are ready.')}>VIEW MISSION LOG ↗</button></article></section>}
+        {activeApp === 'games' && <section className="games-page"><div className="games-grid">
+          <article className="game-card"><div className="game-icon">⌗</div><div className="eyebrow">LOGIC / 001 · PLAYABLE</div><h2>Signal Sequence</h2><p>Memorize five digits, then reproduce the sequence before generating a new challenge.</p><div className="sequence-display">{sequenceVisible ? sequenceTarget.join('  ·  ') : sequenceTarget.length ? '●  ●  ●  ●  ●' : '—  —  —  —  —'}</div><div className="sequence-pad">{[1,2,3,4].map((digit) => <button key={digit} disabled={sequenceVisible || sequenceTarget.length === 0} onClick={() => setSequenceInput((value) => value.length < 5 ? value + digit : value)}>{digit}</button>)}</div><div className="sequence-entry">{sequenceInput.split('').join(' · ') || 'YOUR INPUT'}</div><div className="game-actions"><button onClick={startSequenceGame} disabled={sequenceVisible}>NEW SEQUENCE</button><button onClick={() => setSequenceInput('')} disabled={sequenceInput.length === 0}>CLEAR</button><button onClick={checkSequenceGame} disabled={sequenceInput.length !== 5 || sequenceTarget.length === 0}>CHECK</button></div><p className="game-result">{sequenceResult}</p></article>
+          <article className="game-card"><div className="game-icon">⌘</div><div className="eyebrow">TECH LAB / 002 · SYNTHETIC DATA</div><h2>Cybersecurity Lab</h2><p>Review fictional training events. Which signal is the strongest indicator of a possible account attack?</p><div className="lab-log"><div>[09:10:02] TEST-NODE-04 · routine time sync</div><div>[09:10:08] TEST-NODE-02 · scheduled backup</div><div>[09:10:14] TEST-USER-17 · authentication rejected</div><div>[09:10:21] TEST-USER-17 · authentication rejected</div><div>[09:10:33] TEST-USER-17 · authentication rejected</div><div>[09:10:42] TEST-NODE-08 · normal DNS request</div></div><div className="lab-options"><button className={labChoice === 'auth-burst' ? 'selected' : ''} onClick={() => setLabChoice('auth-burst')}>Repeated authentication failures from one test account</button><button className={labChoice === 'backup' ? 'selected' : ''} onClick={() => setLabChoice('backup')}>A scheduled backup event</button><button className={labChoice === 'dns' ? 'selected' : ''} onClick={() => setLabChoice('dns')}>A routine DNS request</button><button className={labChoice === 'time' ? 'selected' : ''} onClick={() => setLabChoice('time')}>A routine time synchronization event</button></div><button onClick={submitLabAnswer} disabled={!labChoice}>ANALYZE SIGNAL</button><p className="game-result">{labSolved ? 'CORRECT. A cluster of repeated failures deserves investigation in this fictional scenario.' : labChoice ? 'Not the strongest signal. Review the repeated events and try again.' : 'Select a signal to analyze.'}</p></article>
+          <article className="game-card"><div className="game-icon">⟲</div><div className="eyebrow">CO-OP / 003 · COMING NEXT</div><h2>Two-player missions</h2><p>Cooperative puzzles, shared-world actions and synchronized story progress require a realtime world service and additional authorization checks.</p><button onClick={() => showToast('Co-op missions are not enabled yet. They will be added after realtime multiplayer tests.')}>VIEW MISSION LOG</button></article>
+        </div></section>}
 
         {activeApp === 'terminal' && <section className="terminal-panel"><div className="terminal-title"><span>LOCAL APP TERMINAL</span><span>NO OS SHELL ACCESS</span></div><div className="terminal-output" role="log" aria-live="polite">{terminalLines.map((line, index) => <div key={index}>{line}</div>)}</div><form className="terminal-form" onSubmit={runCommand}><label htmlFor="terminal-command">&gt;</label><input id="terminal-command" value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} placeholder="type help" autoComplete="off" /><button type="submit">EXECUTE</button></form></section>}
 
