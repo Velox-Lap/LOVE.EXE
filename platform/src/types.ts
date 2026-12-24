@@ -16,6 +16,8 @@ export type MemoryRecord = {
   createdAt: string;
 };
 
+export type AchievementRecord = { id: string; profileId: string; achievementId: string; unlockedAt: string };
+
 export type WorldProgress = { x: number; y: number; collected: string[]; questComplete: boolean };
 
 export type VirtualFile = { id: string; profileId: string; name: string; content: string; updatedAt: string };
