@@ -1,4 +1,4 @@
-import type { MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile } from '../types';
+import type { MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
 
 const DB_NAME = 'love-exe-platform';
 const DB_VERSION = 4;
@@ -57,6 +57,11 @@ export const storage = {
   listVirtualFiles: () => requestValue<VirtualFile[]>(FILE_STORE, 'readonly', (store) => store.getAll()),
   saveVirtualFile: (file: VirtualFile) => requestValue<IDBValidKey>(FILE_STORE, 'readwrite', (store) => store.put(file)),
   deleteVirtualFile: (id: string) => requestValue<undefined>(FILE_STORE, 'readwrite', (store) => store.delete(id)),
+  getWorldProgress: async (profileId: string) => {
+    const result = await requestValue<{ key: string; value: WorldProgress } | undefined>(META_STORE, 'readonly', (store) => store.get('world:' + profileId));
+    return result?.value ?? null;
+  },
+  saveWorldProgress: (profileId: string, value: WorldProgress) => requestValue<IDBValidKey>(META_STORE, 'readwrite', (store) => store.put({ key: 'world:' + profileId, value })),
   saveAnswer: (answer: QuestionAnswer) => requestValue<IDBValidKey>(ANSWER_STORE, 'readwrite', (store) => store.put(answer)),
   getActiveProfile: async () => {
     const result = await requestValue<{ key: string; value: string } | undefined>(META_STORE, 'readonly', (store) => store.get('active-profile'));
