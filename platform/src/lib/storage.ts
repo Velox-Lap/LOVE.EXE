@@ -1,15 +1,16 @@
-import type { MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
+import type { AchievementRecord, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
 
 const DB_NAME = 'love-exe-platform';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const PROFILE_STORE = 'profiles';
 const MEMORY_STORE = 'memories';
 const META_STORE = 'meta';
 const ANSWER_STORE = 'answers';
 const ASSET_STORE = 'assets';
 const FILE_STORE = 'virtual-files';
+const ACHIEVEMENT_STORE = 'achievements';
 
-type StoreName = typeof PROFILE_STORE | typeof MEMORY_STORE | typeof META_STORE | typeof ANSWER_STORE | typeof ASSET_STORE | typeof FILE_STORE;
+type StoreName = typeof PROFILE_STORE | typeof MEMORY_STORE | typeof META_STORE | typeof ANSWER_STORE | typeof ASSET_STORE | typeof FILE_STORE | typeof ACHIEVEMENT_STORE;
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -26,6 +27,7 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(ANSWER_STORE)) db.createObjectStore(ANSWER_STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(ASSET_STORE)) db.createObjectStore(ASSET_STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(FILE_STORE)) db.createObjectStore(FILE_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(ACHIEVEMENT_STORE)) db.createObjectStore(ACHIEVEMENT_STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Could not open local database.'));
@@ -57,6 +59,8 @@ export const storage = {
   listVirtualFiles: () => requestValue<VirtualFile[]>(FILE_STORE, 'readonly', (store) => store.getAll()),
   saveVirtualFile: (file: VirtualFile) => requestValue<IDBValidKey>(FILE_STORE, 'readwrite', (store) => store.put(file)),
   deleteVirtualFile: (id: string) => requestValue<undefined>(FILE_STORE, 'readwrite', (store) => store.delete(id)),
+  listAchievements: () => requestValue<AchievementRecord[]>(ACHIEVEMENT_STORE, 'readonly', (store) => store.getAll()),
+  saveAchievement: (record: AchievementRecord) => requestValue<IDBValidKey>(ACHIEVEMENT_STORE, 'readwrite', (store) => store.put(record)),
   getWorldProgress: async (profileId: string) => {
     const result = await requestValue<{ key: string; value: WorldProgress } | undefined>(META_STORE, 'readonly', (store) => store.get('world:' + profileId));
     return result?.value ?? null;
