@@ -4,6 +4,7 @@ import { storage } from './lib/storage';
 import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite } from './lib/cloud';
 import type { AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
+import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
 
 const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'overview', label: 'System Overview', icon: '◈', hint: 'Your digital world at a glance' },
@@ -249,7 +250,7 @@ export default function App() {
   }
 
   function checkSequenceGame() {
-    if (sequenceInput === sequenceTarget.join('')) {
+    if (matchesSequence(sequenceInput, sequenceTarget)) {
       setSequenceResult('SEQUENCE MATCHED. Challenge cleared.');
     } else {
       setSequenceResult('Not quite. Try the pattern again or generate a new one.');
@@ -257,7 +258,7 @@ export default function App() {
   }
 
   function submitLabAnswer() {
-    if (labChoice === 'auth-burst') setLabSolved(true);
+    if (isAuthBurstSignal(labChoice)) setLabSolved(true);
     else setLabSolved(false);
   }
 
