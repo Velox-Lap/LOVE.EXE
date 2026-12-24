@@ -70,6 +70,8 @@ for (const [file, marker] of [
   ['index.html','id="app-creator"'],
   ['index.html','id="timelineList"'],
   ['index.html','id="creatorTimelineForm"'],
+  ['index.html','id="creatorTabTimeline"'],
+  ['index.html','role="tabpanel" aria-labelledby="creatorTabTimeline"'],
   ['index.html','id="creatorMemoryForm"'],
   ['index.html','id="creatorLetterForm"'],
   ['index.html','href="creator-studio.css"'],

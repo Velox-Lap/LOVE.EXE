@@ -636,11 +636,29 @@
 
   function initializeCreatorStudio(win) {
     const tabs = $('[data-creator-tab]', win), panels = $('[data-creator-panel]', win);
-    const selectTab = (name) => {
-      tabs.forEach((button) => { const selected = button.dataset.creatorTab === name; button.classList.toggle('is-active', selected); button.setAttribute('aria-selected', String(selected)); });
+    const selectTab = (name, moveFocus = false) => {
+      tabs.forEach((button) => {
+        const selected = button.dataset.creatorTab === name;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-selected', String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        if (selected && moveFocus) button.focus();
+      });
       panels.forEach((panel) => { panel.hidden = panel.dataset.creatorPanel !== name; });
     };
-    tabs.forEach((button) => button.addEventListener('click', () => selectTab(button.dataset.creatorTab)));
+    tabs.forEach((button, index) => {
+      button.addEventListener('click', () => selectTab(button.dataset.creatorTab));
+      button.addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        let nextIndex = index;
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+        if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+        if (event.key === 'Home') nextIndex = 0;
+        if (event.key === 'End') nextIndex = tabs.length - 1;
+        selectTab(tabs[nextIndex].dataset.creatorTab, true);
+      });
+    });
     const timelineForm=$('#creatorTimelineForm',win), timelineList=$('#creatorTimelineItems',win);
     const tf={id:$('#creatorTimelineId',win),date:$('#creatorTimelineDate',win),title:$('#creatorTimelineTitle',win),body:$('#creatorTimelineBody',win),tag:$('#creatorTimelineTag',win),symbol:$('#creatorTimelineSymbol',win)};
     const resetTimeline=()=>{timelineForm.reset();tf.id.value='';$('#creatorTimelineCancel',win).hidden=true;$('#creatorTimelineSave',win).textContent='ADD CHAPTER';};

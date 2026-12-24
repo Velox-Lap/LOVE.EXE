@@ -327,11 +327,11 @@
       <div class="page-heading"><div><p class="eyebrow">CONTENT WORKSHOP / LOCAL AUTHORING</p><h2>Creator Studio</h2><p class="page-subtitle">Write the details. LOVE.EXE will take care of the presentation.</p></div><span class="heading-stamp">BUILD 06</span></div>
       <div class="creator-notice" role="note"><strong>LOCAL-FIRST WORKSPACE</strong><span>Everything is saved in this browser. Export a Content Pack to move your story to another device. There is no cloud sync in this build.</span></div>
       <div class="creator-tabs" role="tablist" aria-label="Creator Studio sections">
-        <button type="button" role="tab" data-creator-tab="timeline" aria-selected="true">01 · TIMELINE</button>
-        <button type="button" role="tab" data-creator-tab="memories" aria-selected="false">02 · MEMORY CARDS</button>
-        <button type="button" role="tab" data-creator-tab="letter" aria-selected="false">03 · MAIN LETTER</button>
+        <button type="button" id="creatorTabTimeline" role="tab" data-creator-tab="timeline" aria-controls="creatorPanelTimeline" aria-selected="true" tabindex="0">01 · TIMELINE</button>
+        <button type="button" id="creatorTabMemories" role="tab" data-creator-tab="memories" aria-controls="creatorPanelMemories" aria-selected="false" tabindex="-1">02 · MEMORY CARDS</button>
+        <button type="button" id="creatorTabLetter" role="tab" data-creator-tab="letter" aria-controls="creatorPanelLetter" aria-selected="false" tabindex="-1">03 · MAIN LETTER</button>
       </div>
-      <section class="creator-panel" data-creator-panel="timeline">
+      <section class="creator-panel" id="creatorPanelTimeline" role="tabpanel" aria-labelledby="creatorTabTimeline" tabindex="0" data-creator-panel="timeline">
         <div class="creator-section-heading"><div><h3>Timeline chapters</h3><p>Add, edit, remove and reorder the chapters shown in Our Timeline.</p></div><button type="button" class="pixel-button pixel-button-light" id="creatorTimelineNew">＋ NEW CHAPTER</button></div>
         <form id="creatorTimelineForm" class="creator-form">
           <input id="creatorTimelineId" type="hidden">
@@ -343,7 +343,7 @@
         </form>
         <div class="creator-list-heading"><strong>SAVED CHAPTERS</strong><span>UP/DOWN TO REORDER</span></div><div id="creatorTimelineItems" class="creator-items" aria-live="polite"></div>
       </section>
-      <section class="creator-panel" data-creator-panel="memories" hidden>
+      <section class="creator-panel" id="creatorPanelMemories" role="tabpanel" aria-labelledby="creatorTabMemories" tabindex="0" data-creator-panel="memories" hidden>
         <div class="creator-section-heading"><div><h3>Memory cards</h3><p>These cards appear in Memory Archive. Uploaded photos remain in their separate photo archive.</p></div><button type="button" class="pixel-button pixel-button-light" id="creatorMemoryNew">＋ NEW CARD</button></div>
         <form id="creatorMemoryForm" class="creator-form">
           <input id="creatorMemoryId" type="hidden">
@@ -354,7 +354,7 @@
         </form>
         <div class="creator-list-heading"><strong>SAVED MEMORY CARDS</strong><span>MAXIMUM 30</span></div><div id="creatorMemoryItems" class="creator-items" aria-live="polite"></div>
       </section>
-      <section class="creator-panel" data-creator-panel="letter" hidden>
+      <section class="creator-panel" id="creatorPanelLetter" role="tabpanel" aria-labelledby="creatorTabLetter" tabindex="0" data-creator-panel="letter" hidden>
         <div class="creator-section-heading"><div><h3>The main letter</h3><p>This is the letter shown in Letters for You. The birthday reveal message remains in System Settings.</p></div></div>
         <form id="creatorLetterForm" class="creator-form">
           <label>Greeting / heading<input id="creatorLetterHeading" maxlength="90" required></label>
