@@ -635,7 +635,7 @@
   }
 
   function initializeCreatorStudio(win) {
-    const tabs = $('[data-creator-tab]', win), panels = $('[data-creator-panel]', win);
+    const tabs = $$('[data-creator-tab]', win), panels = $$('[data-creator-panel]', win);
     const selectTab = (name, moveFocus = false) => {
       tabs.forEach((button) => {
         const selected = button.dataset.creatorTab === name;
