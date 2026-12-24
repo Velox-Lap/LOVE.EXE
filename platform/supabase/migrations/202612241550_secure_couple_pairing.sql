@@ -8,6 +8,7 @@ as $$
     join public.couple_members b on b.couple_id = a.couple_id
     join public.couples c on c.id = a.couple_id
     where a.user_id = p_user_a and b.user_id = p_user_b and c.status = 'active'
+      and (p_user_a = auth.uid() or p_user_b = auth.uid())
   );
 $$;
 revoke all on function public.are_couple_members(uuid, uuid) from public;
