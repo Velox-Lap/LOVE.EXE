@@ -16,17 +16,27 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-        with:
-          # Use the advertised branch/PR ref instead of asking Git to fetch a raw SHA.
-          ref: ${{ github.head_ref || github.ref_name }}
-          fetch-depth: 0
+      - name: Download source snapshot (API, no Git checkout)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          curl --fail --show-error --location --retry 3 \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/tarball/${GITHUB_SHA}" \
+            -o source.tar.gz
+          mkdir -p source
+          tar -xzf source.tar.gz --strip-components=1 -C source
+          test -f source/index.html
+          test -f source/package.json
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Validate assets and project structure
+        working-directory: source
         run: npm test
       - name: Check JavaScript syntax
+        working-directory: source
         run: npm run check:js
