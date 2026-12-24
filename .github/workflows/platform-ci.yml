@@ -33,6 +33,11 @@ jobs:
       - name: Install dependencies
         working-directory: platform
         run: npm install --no-audit --no-fund
+      - name: Dependency security report
+        working-directory: platform
+        run: |
+          npm audit --json > audit-report.json || true
+          node -e "const r=require('./audit-report.json'); console.log('VULNERABILITY SUMMARY', JSON.stringify(r.metadata?.vulnerabilities)); for (const [name, item] of Object.entries(r.vulnerabilities || {})) console.log('DEPENDENCY', name, 'SEVERITY', item.severity, 'DIRECT', item.isDirect, 'RANGE', item.range, 'FIX', JSON.stringify(item.fixAvailable), 'VIA', JSON.stringify(item.via.map(v => typeof v === 'string' ? v : {title:v.title, range:v.range, url:v.url})));"
       - name: Type-check and build
         working-directory: platform
         run: npm run build
