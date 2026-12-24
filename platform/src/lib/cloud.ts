@@ -23,7 +23,7 @@ export async function connectCloud(): Promise<string | null> {
 export async function loadCloudData(): Promise<{ profiles: PlayerProfile[]; memories: MemoryRecord[]; answers: QuestionAnswer[] }> {
   if (!supabase) return { profiles: [], memories: [], answers: [] };
   const [profilesResult, memoriesResult, answersResult] = await Promise.all([
-    supabase.from('player_profiles').select('id,display_name,avatar_key,created_at').order('created_at'),
+    supabase.from('player_profiles').select('id,owner_id,display_name,avatar_key,created_at').order('created_at'),
     supabase.from('memories').select('id,profile_id,title,body,category,visibility,created_at').order('created_at', { ascending: false }),
     supabase.from('question_answers').select('id,profile_id,question_id,answer,visibility,updated_at')
   ]);
@@ -32,7 +32,7 @@ export async function loadCloudData(): Promise<{ profiles: PlayerProfile[]; memo
   if (answersResult.error) throw answersResult.error;
   return {
     profiles: (profilesResult.data ?? []).map((row) => ({
-      id: row.id, displayName: row.display_name, avatar: row.avatar_key, createdAt: row.created_at
+      id: row.id, ownerId: row.owner_id, displayName: row.display_name, avatar: row.avatar_key, createdAt: row.created_at
     })),
     memories: (memoriesResult.data ?? []).map((row) => ({
       id: row.id, title: row.title, body: row.body, category: row.category,
