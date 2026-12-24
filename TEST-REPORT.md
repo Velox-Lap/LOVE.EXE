@@ -15,6 +15,10 @@ Scope: static source validation and CI preparation. Browser-level acceptance rem
 
 ## Automated checks
 
+<badge>CI PASSED</badge>
+
+GitHub Actions run **51509727995** passed on the pull-request head on 24 December 2026. It successfully downloaded the source archive, ran `npm test`, and ran `npm run check:js`.
+
 ```bash
 npm test
 npm run check:js
