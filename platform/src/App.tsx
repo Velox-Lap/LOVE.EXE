@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
 import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite } from './lib/cloud';
-import type { AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer } from './types';
+import type { AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
 
@@ -11,6 +11,7 @@ const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'memories', label: 'Memory Archive', icon: '▧', hint: 'Private notes and shared moments' },
   { id: 'gallery', label: 'Media Gallery', icon: '▣', hint: 'Photos and audio kept on this device' },
   { id: 'timeline', label: 'Memory Timeline', icon: '◷', hint: 'A chronological view of saved moments' },
+  { id: 'files', label: 'File Manager', icon: '▤', hint: 'Manage files inside your virtual workspace' },
   { id: 'achievements', label: 'Achievements', icon: '✧', hint: 'Milestones and collectible progress' },
   { id: 'questions', label: 'Question Bank', icon: '⌕', hint: 'Discover each other, one prompt at a time' },
   { id: 'games', label: 'Arcade Lab', icon: '⌘', hint: 'Small games and technology challenges' },
@@ -53,6 +54,10 @@ export default function App() {
   const [activeProfile, setActiveProfile] = useState<PlayerProfile | null>(null);
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [assets, setAssets] = useState<MediaAsset[]>([]);
+  const [virtualFiles, setVirtualFiles] = useState<VirtualFile[]>([]);
+  const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
+  const [fileNameDraft, setFileNameDraft] = useState('untitled.txt');
+  const [fileContentDraft, setFileContentDraft] = useState('');
   const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
   const [questionCategory, setQuestionCategory] = useState<string>('All');
   const [selectedQuestionId, setSelectedQuestionId] = useState(QUESTION_BANK[0].id);
@@ -85,8 +90,8 @@ export default function App() {
     let mounted = true;
     async function initialize() {
       try {
-        const [localProfiles, localMemories, localAnswers, activeId, localAssets] = await Promise.all([
-          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile(), storage.listAssets()
+        const [localProfiles, localMemories, localAnswers, activeId, localAssets, localVirtualFiles] = await Promise.all([
+          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile(), storage.listAssets(), storage.listVirtualFiles()
         ]);
         let mergedProfiles = localProfiles;
         let mergedMemories = localMemories;
@@ -121,6 +126,7 @@ export default function App() {
         setMemories(mergedMemories.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
         setAnswers(mergedAnswers);
         setAssets(localAssets);
+        setVirtualFiles(localVirtualFiles);
         setActiveProfile(mergedProfiles.find((profile) => profile.id === activeId && !profile.ownerId) ?? mergedProfiles.find((profile) => !profile.ownerId) ?? null);
       } catch {
         if (mounted) setToast('Local database is unavailable. Use a modern browser with site storage enabled.');
@@ -139,6 +145,7 @@ export default function App() {
   const activeMemories = memories.filter((memory) => memory.profileId === activeProfile?.id);
   const sharedMemories = memories.filter((memory) => memory.visibility === 'shared' && memory.profileId !== activeProfile?.id && profiles.some((profile) => profile.id === memory.profileId && profile.ownerId && profile.ownerId !== cloudUserId));
   const activeAssets = assets.filter((asset) => asset.profileId === activeProfile?.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  const activeVirtualFiles = virtualFiles.filter((file) => file.profileId === activeProfile?.id).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
   const activeAnswers = answers.filter((answer) => answer.profileId === activeProfile?.id);
   const timelineItems = [
     ...activeMemories.map((memory) => ({ id: memory.id, kind: 'memory' as const, title: memory.title, detail: memory.body, createdAt: memory.createdAt })),
@@ -238,6 +245,41 @@ export default function App() {
     await storage.setActiveProfile(profile.id);
     setActiveProfile(profile);
     setActiveApp('overview');
+  }
+
+  async function createVirtualFile() {
+    if (!activeProfile || activeVirtualFiles.length >= 100) { showToast('Virtual workspace limit reached (100 files per profile).'); return; }
+    const file: VirtualFile = { id: makeId(), profileId: activeProfile.id, name: 'untitled.txt', content: '', updatedAt: new Date().toISOString() };
+    try {
+      await storage.saveVirtualFile(file);
+      setVirtualFiles((current) => [...current, file]);
+      setSelectedFileId(file.id); setFileNameDraft(file.name); setFileContentDraft(file.content);
+    } catch { showToast('Could not create a virtual file.'); }
+  }
+
+  async function saveVirtualFile() {
+    const current = activeVirtualFiles.find((file) => file.id === selectedFileId);
+    const name = fileNameDraft.trim().replace(/[\\/<>:"|?*]/g, '-').slice(0, 80);
+    if (!current || !name) { showToast('Enter a valid file name.'); return; }
+    if (name.toLowerCase().endsWith('.json')) {
+      try { JSON.parse(fileContentDraft); } catch { showToast('Invalid JSON. Fix the syntax before saving.'); return; }
+    }
+    const updated: VirtualFile = { ...current, name, content: fileContentDraft.slice(0, 50000), updatedAt: new Date().toISOString() };
+    try {
+      await storage.saveVirtualFile(updated);
+      setVirtualFiles((items) => items.map((file) => file.id === updated.id ? updated : file));
+      showToast('Virtual file saved.');
+    } catch { showToast('Could not save this virtual file.'); }
+  }
+
+  async function deleteVirtualFile(id: string) {
+    if (!window.confirm('Delete this virtual file from the LOVE.EXE workspace?')) return;
+    try {
+      await storage.deleteVirtualFile(id);
+      setVirtualFiles((items) => items.filter((file) => file.id !== id));
+      if (selectedFileId === id) { setSelectedFileId(null); setFileNameDraft('untitled.txt'); setFileContentDraft(''); }
+      showToast('Virtual file deleted.');
+    } catch { showToast('Could not delete this virtual file.'); }
   }
 
   function startSequenceGame() {
@@ -447,7 +489,8 @@ export default function App() {
           <div className="gallery-grid">{activeAssets.length === 0 ? <div className="empty-state gallery-empty"><span>▣</span><strong>NO MEDIA ARCHIVED</strong><p>Add photos or audio recordings to begin your local gallery.</p></div> : activeAssets.map((asset) => <article className="gallery-card" key={asset.id}><div className="gallery-preview"><AssetPreview asset={asset} /></div><div className="gallery-card-meta"><strong title={asset.name}>{asset.name}</strong><span>{asset.mimeType.startsWith('image/') ? 'IMAGE' : 'AUDIO'} · {(asset.size / 1024 / 1024).toFixed(2)} MB</span><small>{new Date(asset.createdAt).toLocaleString()}</small><button onClick={() => void deleteMedia(asset.id)}>DELETE</button></div></article>)}</div>
           <p className="privacy-note">Storage limit: 50 files per player, 15 MB per file. Browser storage may be cleared by device settings; export and cloud backup are not yet available for media.</p>
         </section>}
-{activeApp === 'timeline' && <section className="timeline-page"><div className="gallery-toolbar"><div><div className="eyebrow">MEMORY CHRONOLOGY / {timelineItems.length} EVENTS</div><h2>Your moments, in order.</h2><p>Written memories and locally archived media are arranged from newest to oldest.</p></div><button className="secondary-button" onClick={() => setActiveApp('memories')}>＋ WRITE MEMORY</button></div>{timelineItems.length === 0 ? <div className="empty-state"><span>◷</span><strong>NO EVENTS YET</strong><p>Save a memory or add media to start your timeline.</p></div> : <div className="timeline-track">{timelineItems.map((item) => <article className="timeline-event" key={item.kind + item.id}><div className="timeline-node" /><div className="timeline-date">{new Date(item.createdAt).toLocaleString()}</div><div className="timeline-content"><span>{item.kind === 'memory' ? 'WRITTEN MEMORY' : 'MEDIA ARCHIVE'}</span><h3>{item.title}</h3>{item.kind === 'memory' ? <p>{item.detail}</p> : <div className="timeline-media"><AssetPreview asset={activeAssets.find((asset) => asset.id === item.id)!} /></div>}</div></article>)}</div>}</section>}
+{activeApp === 'files' && <section className="file-manager-page"><div className="gallery-toolbar"><div><div className="eyebrow">VIRTUAL FILESYSTEM / {activeVirtualFiles.length} FILES</div><h2>Your workspace.</h2><p>These files exist only inside LOVE.EXE. The app cannot browse, read or modify files on your device.</p></div><button className="primary-button" onClick={() => void createVirtualFile()}>＋ NEW FILE</button></div><div className="file-manager-layout"><aside className="file-list"><div className="panel-heading">WORKSPACE FILES <span>{activeVirtualFiles.length}/100</span></div>{activeVirtualFiles.length === 0 ? <p className="privacy-note">No files yet. Create a TXT or JSON document.</p> : activeVirtualFiles.map((file) => <button className={'virtual-file-row ' + (selectedFileId === file.id ? 'selected' : '')} key={file.id} onClick={() => { setSelectedFileId(file.id); setFileNameDraft(file.name); setFileContentDraft(file.content); }}><span>{file.name.toLowerCase().endsWith('.json') ? '{ }' : 'TXT'}</span><strong>{file.name}</strong><small>{new Date(file.updatedAt).toLocaleDateString()}</small></button>)}</aside><article className="editor-panel virtual-file-editor"><div className="panel-heading">DOCUMENT EDITOR <span>LOCAL ONLY</span></div>{selectedFileId && activeVirtualFiles.some((file) => file.id === selectedFileId) ? <><label htmlFor="virtual-file-name">FILE NAME</label><input id="virtual-file-name" value={fileNameDraft} onChange={(event) => setFileNameDraft(event.target.value)} maxLength={80} /><label htmlFor="virtual-file-content">CONTENT</label><textarea id="virtual-file-content" className="virtual-code-editor" value={fileContentDraft} onChange={(event) => setFileContentDraft(event.target.value)} rows={18} maxLength={50000} spellCheck={false} /><div className="virtual-file-actions"><button className="primary-button" onClick={() => void saveVirtualFile()}>SAVE FILE</button><button className="secondary-button" onClick={() => void deleteVirtualFile(selectedFileId)}>DELETE</button></div></> : <div className="empty-state"><span>▤</span><strong>SELECT A DOCUMENT</strong><p>Choose a file from the workspace or create a new one.</p></div>}</article></div><p className="privacy-note">Supported: plain text and JSON editing. Limits: 100 files per player, 50 KB per file. This is a sandboxed virtual filesystem, not access to your computer's storage.</p></section>}
+        {activeApp === 'timeline' && <section className="timeline-page"><div className="gallery-toolbar"><div><div className="eyebrow">MEMORY CHRONOLOGY / {timelineItems.length} EVENTS</div><h2>Your moments, in order.</h2><p>Written memories and locally archived media are arranged from newest to oldest.</p></div><button className="secondary-button" onClick={() => setActiveApp('memories')}>＋ WRITE MEMORY</button></div>{timelineItems.length === 0 ? <div className="empty-state"><span>◷</span><strong>NO EVENTS YET</strong><p>Save a memory or add media to start your timeline.</p></div> : <div className="timeline-track">{timelineItems.map((item) => <article className="timeline-event" key={item.kind + item.id}><div className="timeline-node" /><div className="timeline-date">{new Date(item.createdAt).toLocaleString()}</div><div className="timeline-content"><span>{item.kind === 'memory' ? 'WRITTEN MEMORY' : 'MEDIA ARCHIVE'}</span><h3>{item.title}</h3>{item.kind === 'memory' ? <p>{item.detail}</p> : <div className="timeline-media"><AssetPreview asset={activeAssets.find((asset) => asset.id === item.id)!} /></div>}</div></article>)}</div>}</section>}
                 {activeApp === 'achievements' && <section className="achievement-page"><div className="gallery-toolbar"><div><div className="eyebrow">PLAYER PROGRESSION / COLLECTION</div><h2>Every step leaves a trace.</h2><p>Milestones unlock automatically from your saved progress. No streak penalties or expiring rewards.</p></div><div className="achievement-counter"><strong>{unlockedAchievements.filter((item) => item.unlocked).length}</strong><span>/ {unlockedAchievements.length} UNLOCKED</span></div></div><div className="achievement-grid">{unlockedAchievements.map((item, index) => <article className={'achievement-card ' + (item.unlocked ? 'unlocked' : 'locked')} key={item.id}><div className="achievement-glyph">{item.unlocked ? '✦' : '◇'}</div><div className="eyebrow">COLLECTIBLE / {String(index + 1).padStart(2, '0')}</div><h3>{item.title}</h3><p>{item.detail}</p><span>{item.unlocked ? 'UNLOCKED' : 'LOCKED'}</span></article>)}</div></section>}
         {activeApp === 'questions' && <section className="question-system">
           <div className="question-toolbar"><div><div className="eyebrow">QUESTION DATABASE / {QUESTION_BANK.length} PROMPTS</div><h2>Discover each other.</h2><p>Answer as the active player. Answers are separated by player account. Shared answers are visible to the paired account; private answers remain hidden.</p></div><div className="question-progress"><strong>{answers.filter((item) => item.profileId === activeProfile?.id).length}</strong><span>ANSWERED BY {activeProfile?.displayName.toUpperCase()}</span></div></div>
