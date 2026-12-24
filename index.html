@@ -9,12 +9,12 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link rel="apple-touch-icon" href="assets/icon-192.png">
   <meta name="description" content="LOVE.EXE — a tiny retro digital world, made just for you.">
-  <title>LOVE.EXE 5.0 — The Birthday Protocol</title>
+  <title>LOVE.EXE 6.0 — The Birthday Protocol</title>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="birthday-protocol.css">
   <link rel="stylesheet" href="ui-enhancements.css">
+  <link rel="stylesheet" href="creator-studio.css">
   <script src="app.js" defer></script>
   <script src="birthday-protocol.js" defer></script>
 </head>
@@ -23,7 +23,7 @@
     <div class="protocol-noise" aria-hidden="true"></div>
     <header class="protocol-topline">
       <span class="protocol-brand"><b>♥</b> LOVE.EXE <i>/</i> BIRTHDAY PROTOCOL</span>
-      <span class="protocol-version">SYSTEM BUILD 05.24</span>
+      <span class="protocol-version">SYSTEM BUILD 06.24</span>
     </header>
     <main class="protocol-stage" id="protocolStage">
       <section class="protocol-card protocol-welcome" id="protocolWelcome">
@@ -120,6 +120,7 @@
         <button class="desktop-icon" data-open="lab"><span class="app-icon icon-lab">⌬</span><span>Tech Lab</span></button>
         <button class="desktop-icon" data-open="secret"><span class="app-icon icon-secret">✦</span><span>Secret.exe</span></button>
         <button class="desktop-icon" data-open="settings"><span class="app-icon icon-settings">⚙</span><span>Settings</span></button>
+        <button class="desktop-icon" data-open="creator"><span class="app-icon icon-creator">✎</span><span>Creator Studio</span></button>
       </nav>
 
       <aside class="desktop-widget widget-note">
@@ -159,8 +160,9 @@
         <button data-open="lab">⌬ <span>Tech Lab</span></button>
         <button data-open="secret">✦ <span>Secret.exe</span></button>
         <button data-open="settings">⚙ <span>Settings</span></button>
+        <button data-open="creator">✎ <span>Creator Studio</span></button>
       </div>
-      <div class="start-menu-foot"><span>BUILD 05.24.12</span><button id="powerButton">⏻ CLOSE MENU</button></div>
+      <div class="start-menu-foot"><span>BUILD 06.24.12</span><button id="powerButton">⏻ CLOSE MENU</button></div>
     </div>
 
     <section class="window-layer" id="windowLayer" aria-label="Application windows"></section>
@@ -181,6 +183,7 @@
       <button type="button" data-command-app="lab"><b>⌬</b><span><strong>Tech Lab</strong><small>AI, binary, cipher and more</small></span><kbd>07</kbd></button>
       <button type="button" data-command-app="secret"><b>✦</b><span><strong>Secret.exe</strong><small>Hidden message</small></span><kbd>08</kbd></button>
       <button type="button" data-command-app="settings"><b>⚙</b><span><strong>System Settings</strong><small>Profile, accessibility and backup</small></span><kbd>09</kbd></button>
+      <button type="button" data-command-app="creator"><b>✎</b><span><strong>Creator Studio</strong><small>Edit timeline, memory cards and letter</small></span><kbd>10</kbd></button>
     </div>
     <p class="command-no-results" id="commandNoResults" hidden>No applications match that search.</p>
     <p class="dialog-footnote">Press <kbd>Esc</kbd> to close · <kbd>Ctrl</kbd> + <kbd>K</kbd> to open</p>
@@ -233,12 +236,8 @@
   <template id="app-timeline">
     <div class="app-page timeline-page">
       <div class="page-heading"><div><p class="eyebrow">DATABASE / RELATIONSHIP_LOG</p><h2>Our Timeline</h2><p class="page-subtitle">A story that keeps getting new chapters.</p></div><span class="heading-stamp">CHRONOLOGICAL</span></div>
-      <div class="timeline-list">
-        <div class="timeline-item"><span class="timeline-node">✦</span><div class="timeline-date">THE BEGINNING · M.4</div><h3>First hello</h3><p>วันแรกที่ได้พบกันในช่วงเริ่มต้น ม.4 — จุดเริ่มต้นของเรื่องราวที่ตอนนั้นยังไม่รู้ว่าจะสำคัญแค่ไหน</p><span class="timeline-tag">CHAPTER 001</span></div>
-        <div class="timeline-item"><span class="timeline-node">♡</span><div class="timeline-date">31 JULY 2026</div><h3>A new chapter begins</h3><p>วันที่เราเริ่มต้นความสัมพันธ์ — 31 กรกฎาคม 2026</p><span class="timeline-tag">CHAPTER 002</span></div>
-        <div class="timeline-item timeline-future"><span class="timeline-node">＋</span><div class="timeline-date">NEXT SAVE POINT</div><h3>Something wonderful</h3><p>บทต่อไปยังเขียนไม่เสร็จ และนั่นเป็นเรื่องดี</p><span class="timeline-tag">COMING SOON</span></div>
-      </div>
-      <p class="timeline-footnote">วันแรกที่พบกันยังไม่ได้ระบุเป็นวันที่แน่นอน สามารถแก้ไขได้ในไฟล์ app.js</p>
+      <div class="timeline-list" id="timelineList" aria-live="polite"></div>
+      <p class="timeline-footnote">เนื้อหา Timeline แก้ไขได้จาก Creator Studio และจัดเก็บไว้ในเบราว์เซอร์นี้</p>
     </div>
   </template>
 
@@ -247,11 +246,9 @@
       <div class="page-heading"><div><p class="eyebrow">OUTBOX / PERSONAL</p><h2>Letters for You</h2><p class="page-subtitle">A few words, stored between the lines.</p></div><span class="heading-stamp">PRIVATE NOTE</span></div>
       <div class="letter-paper">
         <div class="letter-topline"><span>TO: MY FAVORITE PERSON</span><span>♥</span></div>
-        <h3>ถึงเธอ,</h3>
-        <p>ผมทำพื้นที่เล็ก ๆ นี้ขึ้นมา เพราะอยากให้มีที่เก็บเรื่องราวของเราในรูปแบบที่เธอน่าจะชอบ</p>
-        <p>มันอาจเป็นแค่เว็บไซต์หนึ่งหน้า มีโค้ด มีหน้าต่าง มีเกม และมีอะไรให้ลองกด แต่ทุกส่วนถูกสร้างขึ้นด้วยความตั้งใจ</p>
-        <p>ขอบคุณที่เข้ามาเป็นส่วนหนึ่งในเรื่องราวของผม ต่อจากนี้ยังมีอีกหลายอย่างที่เราเขียนเพิ่มได้</p>
-        <p class="letter-sign">— from your developer <span>♥</span></p>
+        <h3 id="letterHeading">ถึงเธอ,</h3>
+        <p id="letterBody" class="letter-body"></p>
+        <p class="letter-sign" id="letterSignature">— from your developer ♥</p>
       </div>
       <div class="letter-editor"><label for="letterNote">WRITE A PERSONAL NOTE</label><textarea id="letterNote" placeholder="เพิ่มข้อความของคุณเองที่นี่..." rows="3"></textarea><div class="editor-actions"><span class="save-hint">บันทึกไว้ในอุปกรณ์นี้เท่านั้น</span><button class="pixel-button" id="saveLetter">SAVE NOTE ↗</button></div><p class="saved-note" id="savedNote" hidden></p></div>
     </div>
@@ -324,6 +321,51 @@
     </div>
   </template>
 
+  <template id="app-creator">
+    <div class="app-page creator-page">
+      <div class="page-heading"><div><p class="eyebrow">CONTENT WORKSHOP / LOCAL AUTHORING</p><h2>Creator Studio</h2><p class="page-subtitle">Write the details. LOVE.EXE will take care of the presentation.</p></div><span class="heading-stamp">BUILD 06</span></div>
+      <div class="creator-notice" role="note"><strong>LOCAL-FIRST WORKSPACE</strong><span>Everything is saved in this browser. Export a Content Pack to move your story to another device. There is no cloud sync in this build.</span></div>
+      <div class="creator-tabs" role="tablist" aria-label="Creator Studio sections">
+        <button type="button" role="tab" data-creator-tab="timeline" aria-selected="true">01 · TIMELINE</button>
+        <button type="button" role="tab" data-creator-tab="memories" aria-selected="false">02 · MEMORY CARDS</button>
+        <button type="button" role="tab" data-creator-tab="letter" aria-selected="false">03 · MAIN LETTER</button>
+      </div>
+      <section class="creator-panel" data-creator-panel="timeline">
+        <div class="creator-section-heading"><div><h3>Timeline chapters</h3><p>Add, edit, remove and reorder the chapters shown in Our Timeline.</p></div><button type="button" class="pixel-button pixel-button-light" id="creatorTimelineNew">＋ NEW CHAPTER</button></div>
+        <form id="creatorTimelineForm" class="creator-form">
+          <input id="creatorTimelineId" type="hidden">
+          <label>Date or chapter label<input id="creatorTimelineDate" maxlength="48" placeholder="e.g. 31 JULY 2026" required></label>
+          <label>Chapter title<input id="creatorTimelineTitle" maxlength="90" placeholder="A new chapter begins" required></label>
+          <label>Story text<textarea id="creatorTimelineBody" maxlength="1800" rows="3" placeholder="Write what happened and why it matters..." required></textarea></label>
+          <div class="creator-field-row"><label>Tag<input id="creatorTimelineTag" maxlength="48" placeholder="CHAPTER 003"></label><label>Symbol<input id="creatorTimelineSymbol" maxlength="4" placeholder="✦"></label></div>
+          <div class="creator-form-actions"><button class="pixel-button" id="creatorTimelineSave" type="submit">ADD CHAPTER</button><button class="pixel-button pixel-button-light" id="creatorTimelineCancel" type="button" hidden>CANCEL EDIT</button></div>
+        </form>
+        <div class="creator-list-heading"><strong>SAVED CHAPTERS</strong><span>UP/DOWN TO REORDER</span></div><div id="creatorTimelineItems" class="creator-items" aria-live="polite"></div>
+      </section>
+      <section class="creator-panel" data-creator-panel="memories" hidden>
+        <div class="creator-section-heading"><div><h3>Memory cards</h3><p>These cards appear in Memory Archive. Uploaded photos remain in their separate photo archive.</p></div><button type="button" class="pixel-button pixel-button-light" id="creatorMemoryNew">＋ NEW CARD</button></div>
+        <form id="creatorMemoryForm" class="creator-form">
+          <input id="creatorMemoryId" type="hidden">
+          <label>Card title<input id="creatorMemoryTitle" maxlength="90" placeholder="A little moment" required></label>
+          <div class="creator-field-row"><label>Tag<input id="creatorMemoryTag" maxlength="48" placeholder="EVERYDAY MAGIC"></label><label>Symbol<input id="creatorMemoryArt" maxlength="4" placeholder="✧"></label></div>
+          <label>Memory description<textarea id="creatorMemoryText" maxlength="1800" rows="4" placeholder="Describe the memory..." required></textarea></label>
+          <div class="creator-form-actions"><button class="pixel-button" id="creatorMemorySave" type="submit">ADD MEMORY CARD</button><button class="pixel-button pixel-button-light" id="creatorMemoryCancel" type="button" hidden>CANCEL EDIT</button></div>
+        </form>
+        <div class="creator-list-heading"><strong>SAVED MEMORY CARDS</strong><span>MAXIMUM 30</span></div><div id="creatorMemoryItems" class="creator-items" aria-live="polite"></div>
+      </section>
+      <section class="creator-panel" data-creator-panel="letter" hidden>
+        <div class="creator-section-heading"><div><h3>The main letter</h3><p>This is the letter shown in Letters for You. The birthday reveal message remains in System Settings.</p></div></div>
+        <form id="creatorLetterForm" class="creator-form">
+          <label>Greeting / heading<input id="creatorLetterHeading" maxlength="90" required></label>
+          <label>Letter body<textarea id="creatorLetterBody" maxlength="6000" rows="10" required></textarea></label>
+          <label>Signature<input id="creatorLetterSignature" maxlength="120"></label>
+          <div class="creator-form-actions"><button class="pixel-button" type="submit">SAVE MAIN LETTER</button></div>
+        </form>
+      </section>
+      <p class="creator-footnote">Tip: After editing, open Timeline, Memories and Letters to preview the result. Export a Content Pack before changing devices.</p>
+    </div>
+  </template>
+
   <template id="app-settings">
     <div class="app-page settings-page">
       <div class="page-heading"><div><p class="eyebrow">CONTROL PANEL / PERSONALIZATION</p><h2>System Settings</h2><p class="page-subtitle">Make this little world feel like yours.</p></div><span class="heading-stamp">LOCAL PROFILE</span></div>
@@ -338,7 +380,7 @@
           <label>Birthday date label<input id="settingBirthdayDate" maxlength="32" placeholder="29 DECEMBER"></label>
           <label>Birthday headline<input id="settingBirthdayTitle" maxlength="90" placeholder="HAPPY BIRTHDAY, [NAME]!"></label>
           <label>Personal birthday message<textarea id="settingBirthdayMessage" rows="4" maxlength="1200" placeholder="Write a message that only you can write..."></textarea></label>
-          <div class="settings-actions"><button class="pixel-button pixel-button-light" id="previewBirthday" type="button">PREVIEW REVEAL ↗</button></div>
+          <div class="settings-actions"><button class="pixel-button pixel-button-light" id="previewBirthday" type="button">PREVIEW REVEAL ↗</button><button class="pixel-button pixel-button-light" type="button" id="openCreatorFromSettings">OPEN CREATOR STUDIO ↗</button></div>
           <p class="settings-note">ข้อความนี้จะแสดงหลังแก้ปริศนาครบทั้ง 3 ข้อ โดยสามารถแก้ไขได้ก่อนเผยแพร่เว็บไซต์</p>
         </section>
         <section class="settings-section"><div class="settings-section-title"><span>03</span><div><strong>DESKTOP NOTE</strong><small>Customize the widget message</small></div></div>

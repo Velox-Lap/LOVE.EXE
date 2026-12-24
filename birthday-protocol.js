@@ -1,4 +1,4 @@
-/* LOVE.EXE 5.0 — Birthday Protocol
+/* LOVE.EXE 6.0 — Birthday Protocol
  * Entirely visual simulation: no real device scan, remote access or network handshake.
  * Personalization is read from the existing local settings profile.
  */
@@ -105,7 +105,7 @@
     output.scrollTop = output.scrollHeight;
   }
   const bootLines = [
-    ['LOVE.EXE BIOS v5.0', 'line-accent'],
+    ['LOVE.EXE BIOS v6.0', 'line-accent'],
     ['Copyright (c) VELOX SYSTEMS. All memories reserved.', ''],
     ['[ OK ] Power subsystem initialized', 'line-ok'],
     ['[ OK ] Personal interface loaded', 'line-ok'],
