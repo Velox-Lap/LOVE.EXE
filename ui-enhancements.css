@@ -1,4 +1,4 @@
-/* LOVE.EXE 5.0 — usability, accessibility and data-review layer */
+/* LOVE.EXE 6.0 — usability, accessibility and data-review layer */
 :root { color-scheme: light; }
 .sr-only { position:absolute!important; width:1px!important; height:1px!important; padding:0!important; margin:-1px!important; overflow:hidden!important; clip:rect(0,0,0,0)!important; white-space:nowrap!important; border:0!important; }
 :where(button,input,textarea,select,a,[tabindex]):focus-visible { outline:3px solid #7a456c!important; outline-offset:3px!important; box-shadow:0 0 0 2px rgba(255,255,255,.9)!important; }

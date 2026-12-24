@@ -1,10 +1,14 @@
 {
   "name": "love-exe",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "private": true,
   "description": "A local-first retro birthday experience with an editable Creator Studio.",
   "scripts": {
     "test": "node scripts/validate.mjs",
-    "check:js": "node --check app.js && node --check birthday-protocol.js && node --check service-worker.js"
+    "check:js": "node --check app.js && node --check birthday-protocol.js && node --check service-worker.js",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
   }
 }

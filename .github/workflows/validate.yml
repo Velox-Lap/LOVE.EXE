@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - "feat/**"
   pull_request:
     branches:
       - main
@@ -34,9 +33,28 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate assets and project structure
+      - name: Install project and browser-test dependencies
+        working-directory: source
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium for Playwright
+        working-directory: source
+        run: npx playwright install --with-deps chromium
+      - name: Validate assets, project structure and release metadata
         working-directory: source
         run: npm test
       - name: Check JavaScript syntax
         working-directory: source
         run: npm run check:js
+      - name: Run Chromium browser acceptance tests
+        working-directory: source
+        run: npm run test:e2e
+      - name: Upload browser-test diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: love-exe-playwright-diagnostics
+          path: |
+            source/test-results/
+            source/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -1,4 +1,4 @@
-# LOVE.EXE 6.0 — Creator Studio Release
+# LOVE.EXE 6.0.1 — Quality Assurance Patch
 
 A local-first retro-computer birthday experience with a terminal-style Birthday Protocol, a personal desktop and an editable Creator Studio.
 
@@ -60,14 +60,22 @@ Serve the site from localhost or HTTPS. The manifest includes 192×192 and 512×
 
 ## Automated validation
 
-Run:
+Install the pinned development dependency and Chromium browser once:
+
+```bash
+npm install
+npx playwright install chromium
+```
+
+Run the full local verification suite:
 
 ```bash
 npm test
 npm run check:js
+npm run test:e2e
 ```
 
-The repository GitHub Actions workflow runs both checks on pushes and pull requests.
+The Playwright suite runs against a local static server and covers the complete Birthday Protocol path, Creator Studio create/edit/delete and keyboard navigation, local persistence after reload, safe text rendering, and the PWA Service Worker app shell. GitHub Actions runs all three checks on pushes and pull requests.
 
 ## Project structure
 
@@ -81,7 +89,9 @@ The repository GitHub Actions workflow runs both checks on pushes and pull reque
 - `service-worker.js` — app-shell caching and offline behavior
 - `manifest.webmanifest` — installable PWA metadata
 - `assets/` — 192px and 512px PNG fallbacks plus the SVG app icon
-- `scripts/validate.mjs` — repository integrity checks
+- `scripts/validate.mjs` — repository integrity and version-consistency checks
+- `playwright.config.js` and `tests/quality.spec.js` — Chromium browser acceptance tests
+- `scripts/serve.mjs` — local static server used by browser tests
 - `TEST-REPORT.md` — automated and manual acceptance checks
 
 ## Before sharing
