@@ -31,10 +31,12 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - One-time, high-entropy invite tokens for two-account pairing; the database stores only token hashes.
 - Server-enforced RLS for paired-player shared reads; private records remain owner-only and shared records are read-only to the other account.
 - Local media gallery for image and audio files, capped at 50 files per profile and 15 MB per file.
+- Local Music Player for uploaded audio files.
+- Synthetic Network Monitor and Security Center with explicit privacy boundaries.
 - Chronological memory timeline combining written memories and local media.
 - Virtual File Manager with per-player TXT/JSON create, edit, save and delete operations in an isolated IndexedDB filesystem.
 - Code Studio text editor for JS/TS/Python/HTML/CSS/JSON files (editing only; no code execution).
-- Read-only local Database Explorer, simulated System Monitor and arithmetic Calculator.
+- Read-only local Database Explorer, simulated System Monitor, arithmetic Calculator and synthetic Network Monitor.
 - Progression achievements that unlock from saved activity without streak penalties.
 - Playable Signal Sequence logic challenge and a synthetic cybersecurity log-analysis challenge.
 - Persistent top-down Pixel World prototype with keyboard and touch controls, three collectible fragments, NPC interaction and per-player local save state.
@@ -53,7 +55,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 ## Current verification scope
 
-Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Pixel World movement, map boundaries and collectible progression. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, RLS visibility, media persistence and mobile layouts.
+Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Pixel World movement, map boundaries, collectible progression, and IndexedDB CRUD for profiles, memories, answers, media, virtual files and world saves. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, RLS visibility, media persistence and mobile layouts.
 
 ## Not yet implemented
 
