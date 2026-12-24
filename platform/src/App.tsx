@@ -267,6 +267,8 @@ export default function App() {
     let mounted = true;
     const unsubscribe = subscribeCoupleMessages(coupleId, (message) => {
       setCoupleMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message].sort((x, y) => x.createdAt.localeCompare(y.createdAt)));
+    }, (messageId) => {
+      setCoupleMessages((current) => current.filter((item) => item.id !== messageId));
     });
     void loadCoupleMessages(coupleId).then((loaded) => {
       if (mounted) setCoupleMessages((current) => [...new Map([...loaded, ...current].map((item) => [item.id, item])).values()].sort((x, y) => x.createdAt.localeCompare(y.createdAt)));
