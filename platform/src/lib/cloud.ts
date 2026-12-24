@@ -138,12 +138,16 @@ export async function deleteCoupleMessage(messageId: string): Promise<void> {
   if (error) throw error;
 }
 
-export function subscribeCoupleMessages(coupleId: string, onMessage: (message: CoupleMessage) => void): () => void {
+export function subscribeCoupleMessages(coupleId: string, onMessage: (message: CoupleMessage) => void, onDelete: (messageId: string) => void): () => void {
   if (!supabase) return () => undefined;
   const channel = supabase.channel('couple-messages-' + coupleId)
     .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'couple_messages', filter: 'couple_id=eq.' + coupleId }, (payload) => {
       const row = payload.new as { id: string; couple_id: string; sender_id: string; content: string; created_at: string };
       onMessage({ id: row.id, coupleId: row.couple_id, senderId: row.sender_id, content: row.content, createdAt: row.created_at });
+    })
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'couple_messages', filter: 'couple_id=eq.' + coupleId }, (payload) => {
+      const row = payload.old as { id?: string };
+      if (row.id) onDelete(row.id);
     })
     .subscribe();
   return () => { void supabase.removeChannel(channel); };
