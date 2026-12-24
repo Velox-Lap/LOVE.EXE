@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "LOVE.EXE — The Birthday Protocol",
+  "name": "LOVE.EXE 6.0 — The Birthday Protocol",
   "short_name": "LOVE.EXE",
-  "description": "A retro interactive birthday surprise and personal digital world.",
+  "description": "A retro interactive birthday surprise and editable personal digital world.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

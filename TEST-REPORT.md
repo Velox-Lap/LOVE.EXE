@@ -1,45 +1,49 @@
-# LOVE.EXE 5.0 — Verification Report
+# LOVE.EXE 6.0 — Verification Report
 
-Date: 24 December 2026  
-Scope: static package validation and source-level checks in the build environment.
+Date: 24 December 2026
+Scope: static source validation and CI preparation. Browser-level acceptance remains a separate manual step.
 
-## Checks completed
+## Version 6 changes
 
-| Check | Result | Evidence |
-|---|---|---|
-| JavaScript syntax | PASS | `node --check` on `app.js`, `birthday-protocol.js`, and `service-worker.js` |
-| HTML parsing | PASS | Parsed `index.html` with an HTML5-compatible parser |
-| Duplicate IDs | PASS | 139 IDs found; 0 duplicates |
-| Local HTML resource references | PASS | Local `href` and `src` paths checked |
-| CSS parsing | PASS | All three CSS stylesheets parsed recursively; no parser errors found |
-| PWA manifest | PASS | JSON parsed; declared icon paths exist |
-| Service-worker app shell | PASS | All 10 precache entries exist |
-| Dynamic code evaluation scan | PASS | No `eval()` or `new Function()` found |
-| External font dependency | PASS | Google Fonts network links removed; system stacks used |
-| Form labeling spot-check | PASS | No unlabeled input, textarea or select was found by the static association check |
-| Button naming spot-check | PASS | No button without visible text or an accessible label was found |
+- Creator Studio edits Timeline chapters, Memory Archive story cards and the main letter.
+- Editable content is rendered with DOM nodes and `textContent`, never with HTML injection.
+- Text lengths and item counts are bounded: 40 timeline chapters, 30 memory cards.
+- Content Pack v3 includes the story model and keeps v1/v2 imports compatible.
+- The manifest includes 192×192 and 512×512 PNG icons plus an SVG icon; the automated validator checks PNG signatures and dimensions.
+- Service Worker app-shell precache includes Creator Studio CSS and all local icon files.
+- GitHub Actions runs repository validation and JavaScript syntax checks.
 
-## Browser verification limitation
+## Automated checks
 
-A full interactive browser automation run did not complete in the available build environment. Therefore, this report does **not** claim that every click path, storage transaction, PWA installation, offline transition, or browser-specific behavior has passed end-to-end testing.
+<badge>CI PASSED</badge>
 
-## Manual acceptance checklist before sharing
+GitHub Actions run **51510205785** passed on commit `1ef54c01f1528a855f2ed1efc955fb46792339e30083b09177070ee8d1d491ae` on 24 December 2026. It successfully downloaded the source archive, ran `npm test`, and ran `npm run check:js`.
 
-- [ ] Open `http://localhost:8000` and verify the first-load boot screen.
-- [ ] Complete all three puzzle fragments and inspect the birthday reveal.
-- [ ] Toggle sound on and off; check that audio starts only after interaction.
-- [ ] Enable reduced motion in Settings and test the protocol again.
-- [ ] Open all desktop apps, including Memory Archive, Music Player, Tech Lab and Secret.exe.
-- [ ] Upload a supported photo and confirm it appears after closing and reopening the app.
-- [ ] Export a Content Pack; import it into a separate browser profile and confirm the review step appears before replacement.
-- [ ] Test Cancel and export-before-replace actions; confirm the existing local data remains unchanged when canceled.
-- [ ] Use Ctrl/Cmd+K, search for an app, launch it, and close the palette with Escape.
-- [ ] Resize to a narrow mobile viewport and verify there is no horizontal scroll or clipped control.
-- [ ] Test installation and offline reopening after the first online visit on the target device.
+```bash
+npm test
+npm run check:js
+```
 
-## Important release constraints
+The validation script checks HTML ID uniqueness, local HTML resources, manifest icon paths, actual PNG signatures and dimensions, all Service Worker app-shell paths, and required Creator Studio markers.
 
-- There is no cloud synchronization or server-side user account.
-- The scan and remote handshake are visual-only simulations.
-- The puzzle is not authentication; its answers are in client-side JavaScript.
-- Local browser storage is not encrypted by this app. Keep sensitive data out of the site and keep a separate backup.
+## Manual browser acceptance checklist
+
+- [ ] Complete the Birthday Protocol from POWER ON to Desktop.
+- [ ] Add, edit, delete and reorder Timeline chapters.
+- [ ] Add, edit, delete and reorder Memory Cards; verify Memory Archive updates.
+- [ ] Edit the main letter; verify Letters for You updates.
+- [ ] Export Content Pack v3 and import it into another browser profile.
+- [ ] Import a legacy v1/v2 pack and verify the starter story remains available.
+- [ ] Cancel an import and verify existing data is unchanged.
+- [ ] Upload a supported photo and confirm it remains after re-opening the app.
+- [ ] Test Quick Launch with Ctrl/Cmd+K and keyboard navigation.
+- [ ] Switch Creator Studio tabs using mouse, Left/Right arrows, Home and End keys.
+- [ ] Test PWA installation and offline reopening on the target device.
+
+## Limitations
+
+- No cloud sync, user authentication or server-side access control.
+- Browser storage is local to one browser profile and is not encrypted.
+- The puzzle is a client-side game, not authentication.
+- The remote connection is visual-only.
+- Device-by-device browser interaction testing must be completed before sharing publicly.

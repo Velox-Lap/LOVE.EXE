@@ -1,82 +1,102 @@
-# LOVE.EXE 5.0 — The Birthday Protocol
+# LOVE.EXE 6.0 — Creator Studio Release
 
-A local-first retro-computer birthday experience that transitions into a personal desktop. Build 5.0 focuses on keyboard access, reduced motion, safer content transfer, storage visibility, and a more predictable offline update strategy.
+A local-first retro-computer birthday experience with a terminal-style Birthday Protocol, a personal desktop and an editable Creator Studio.
 
 ## Start locally
 
-1. Extract the `LOVE-EXE` folder.
-2. Open a terminal in that folder.
-3. Run `py -m http.server 8000` (Windows) or `python3 -m http.server 8000`.
+1. Clone or download this repository.
+2. Open a terminal in the project folder.
+3. Run `py -m http.server 8000` on Windows, or `python3 -m http.server 8000`.
 4. Visit `http://localhost:8000`.
 5. Press **POWER ON** and complete the three puzzle fragments.
 
-For testing, add `?test=1` to the URL to reveal **SKIP INTRO · TEST MODE**. This shortcut is hidden during the normal birthday experience.
+For testing, add `?test=1` to reveal **SKIP INTRO · TEST MODE**.
 
 ## Main experience
 
-1. **Boot sequence** — keyboard-triggered start, terminal log and progress bar.
-2. **System diagnostics** — a fictional visual scan; it never inspects the device.
-3. **Remote handshake** — visual-only connection animation; it sends no network packets and connects to no remote system.
-4. **Secret puzzle** — three locally checked fragments: relationship date, birthday date, and binary-to-text.
-5. **Birthday reveal** — a personalized title, date, letter, signature, synthesized sound effects and optional confetti.
-6. **Desktop OS** — Memory Archive, Timeline, Letters, Terminal, Signal Match, Music Player, Tech Lab, Secret.exe and Settings.
+1. BIOS boot sequence with terminal output and progress.
+2. Fictional diagnostics; no device or file inspection.
+3. Visual-only remote handshake; it makes no network request.
+4. Three-fragment local puzzle.
+5. Birthday reveal with editable date, heading, message and signature.
+6. Retro desktop with Memory Archive, Timeline, Letters, Terminal, Signal Match, Music Player, Tech Lab, Secret.exe, Settings and Creator Studio.
 
-## Personalize before sharing
+## Creator Studio
 
-Open **Settings** on the desktop. Update the display names, welcome text, birthday date label, headline and personal message. Use **PREVIEW REVEAL** to inspect the letter before saving. Add photos to Memory Archive and use a music file that you have permission to share.
+Open **Creator Studio** from the desktop, Start menu or Quick Launch.
 
-The default relationship date and puzzle answers are starter content in `birthday-protocol.js`. Update the puzzle data if the intended story uses different dates. The Timeline also contains sample entries in `index.html`; replace them with accurate memories.
+- **Timeline:** add, edit, delete and reorder up to 40 chapters.
+- **Memory Cards:** add, edit, delete and reorder up to 30 text-based cards displayed in Memory Archive. Uploaded photos stay in their separate photo archive.
+- **Main Letter:** edit the greeting, body and signature displayed in Letters for You.
+- Creator Studio tabs support Left/Right arrow navigation plus Home/End and expose tab/panel relationships to assistive technology.
+- Editable content is rendered as text, not injected as HTML.
+
+Content is saved in this browser under the same origin. There is no cloud account or automatic synchronization in this version.
+
+## Personalization
+
+Use **System Settings** for profile names, welcome copy, birthday date, headline, birthday letter, themes and reduced-motion preferences. Use **PREVIEW REVEAL** before saving. Use Creator Studio for Timeline, Memory Cards and the main letter.
 
 ## Content transfer and local storage
 
-- Settings, notes, game unlock state and photos remain in this browser. There is no cloud account or automatic synchronization in this build.
-- **Export Content Pack** creates a JSON backup containing the chosen profile fields, personal note, unlock state and photo archive.
-- Import first validates the file and shows a review dialog. It does not replace anything until the user explicitly acknowledges the replacement and presses **REPLACE LOCAL DATA**.
-- Export a backup before importing. Import supports content pack versions 1 and 2. The current export format is version 2.
-- Photo uploads accept JPEG, PNG, WebP, GIF and AVIF; each photo is limited to 8 MB, the archive to 100 items, and an import pack to 85 MB with a 60 MB combined photo limit.
-- Storage is browser-managed. The **PROTECT LOCAL DATA** control asks the browser for persistent storage where supported; the browser may decline. Keep backups regardless.
-- Browser local storage and IndexedDB are not encrypted by this application. Do not use it to store passwords, financial details, health information, or other secrets. A content pack should be treated as a private file.
+- Content Pack **v3** includes settings, editable story content, the saved note, game unlock state and uploaded photos.
+- Import supports legacy pack versions **v1 and v2**; these older formats use the built-in starter story.
+- Import validates the file and opens a review dialog before replacing local content. You must acknowledge the replacement.
+- Photos are limited to 8 MB each, 100 uploaded photos, 60 MB combined photo data, and 85 MB per import package.
+- Browser storage is not encrypted. Do not store passwords, financial details, health information or other secrets in the app.
+- Export a separate backup before moving devices or importing a package.
 
 ## Accessibility and usability
 
-- Press **Ctrl+K** (Windows/Linux) or **Cmd+K** (macOS) to open Quick Launch. Search app names and use the keyboard to navigate results.
-- Dialogs use native HTML `<dialog>` elements, and the app's launchers, settings and puzzle controls are keyboard operable.
-- The app honors the device's `prefers-reduced-motion` preference and provides an additional manual reduced-motion setting.
-- Sound is synthesized locally using Web Audio and starts only after a user gesture. Autoplay may be blocked by browsers; use the sound toggle if needed.
-- The layout is responsive, but test it on the exact phone/browser that will receive the gift before publishing.
+- Press **Ctrl+K** (Windows/Linux) or **Cmd+K** (macOS) for Quick Launch.
+- Native dialog elements, visible focus indicators and keyboard-operable controls are used for important flows.
+- The app honors the operating system's reduced-motion preference and has an in-app setting.
+- Audio starts only after a user gesture.
+- Test the site on the exact phone/browser that will receive the gift.
 
 ## PWA and offline behavior
 
-Serve the folder from `localhost` or HTTPS. The service worker uses network-first for page navigation and stale-while-revalidate for same-origin app-shell assets. This allows new HTML to be requested when online while cached files remain available offline. An initial online visit is required to populate the cache. External fonts have been removed so the app shell has no third-party font dependency; system font stacks are used instead.
+Serve the site from localhost or HTTPS. The manifest includes 192×192 and 512×512 PNG icons plus an SVG icon. The Service Worker uses network-first for page navigation and stale-while-revalidate for same-origin app-shell assets. The app shell is precached on the first successful online installation. If you publish a new release, bump `CACHE_NAME` in `service-worker.js`.
 
-If you publish a new release, change `CACHE_NAME` in `service-worker.js` (for example, `love-exe-shell-v5.1`) so older caches can be cleaned up and new shell assets precached.
+## Automated validation
+
+Run:
+
+```bash
+npm test
+npm run check:js
+```
+
+The repository GitHub Actions workflow runs both checks on pushes and pull requests.
 
 ## Project structure
 
-- `index.html` — semantic structure, protocol stages, dialogs and app templates
-- `styles.css` — desktop operating system and app styles
+- `index.html` — protocol stages, desktop, dialogs and app templates
+- `styles.css` — desktop and application styles
 - `birthday-protocol.css` — boot, scan, remote simulation, puzzle and reveal styles
-- `ui-enhancements.css` — command palette, preview/import dialogs, focus styling, storage controls
-- `app.js` — desktop apps, local storage, archive, settings, content transfer and PWA registration
-- `birthday-protocol.js` — launch experience, puzzle flow, sound and motion behavior
-- `service-worker.js` — app-shell caching and update strategy
+- `ui-enhancements.css` — accessibility, dialogs, command palette and data review
+- `creator-studio.css` — Creator Studio forms and editors
+- `app.js` — desktop apps, local storage, Creator Studio, archive and content transfer
+- `birthday-protocol.js` — boot sequence, puzzle, sound and reveal
+- `service-worker.js` — app-shell caching and offline behavior
 - `manifest.webmanifest` — installable PWA metadata
-- `assets/` — icons
-- `TEST-REPORT.md` — static validation report and manual browser test checklist
+- `assets/` — 192px and 512px PNG fallbacks plus the SVG app icon
+- `scripts/validate.mjs` — repository integrity checks
+- `TEST-REPORT.md` — automated and manual acceptance checks
 
-## Before publishing
+## Before sharing
 
 1. Replace all sample names, messages, timeline entries and puzzle clues with accurate content.
-2. Add only photos and audio you are allowed to share.
-3. Export a content pack and keep a separate backup.
-4. Test the complete birthday sequence and all desktop applications on desktop and mobile browsers.
-5. Serve through HTTPS for public use and PWA installation.
-6. Remember that anyone who can access a public URL can view the site's visible content. The puzzle is entertainment, not authentication.
+2. Add only images and audio you are allowed to share.
+3. Export a Content Pack and keep a private backup.
+4. Test the complete birthday sequence and Creator Studio on desktop and mobile.
+5. Publish through HTTPS for PWA installation.
+6. Remember that the puzzle is entertainment, not authentication. Anyone with access to a public URL can inspect client-side content and code.
 
 ## Current limitations
 
-- No cloud synchronization, multi-user account system or server-side access control is configured.
-- The remote-connection animation is fictional and visual-only.
-- The puzzle is client-side and can be inspected or bypassed; never put confidential information behind it.
-- Some browser features (PWA installation, storage persistence, offline caching and audio) depend on browser support and user permissions.
-- This package passed static checks in the build environment. A full interactive browser run and a device-by-device compatibility test remain necessary before presenting it as production-verified.
+- No cloud sync, authentication or server-side access control is configured.
+- The remote-handshake animation is fictional and visual-only.
+- Puzzle answers are in client-side JavaScript and can be inspected or bypassed.
+- Browser storage is local to the current origin/profile and is not encrypted.
+- Full end-to-end browser testing and device compatibility checks remain necessary before presenting the site as production-verified.

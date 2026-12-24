@@ -1,5 +1,5 @@
-/* LOVE.EXE 5.0 — versioned app-shell cache with safe update behavior. */
-const CACHE_NAME = 'love-exe-shell-v5';
+/* LOVE.EXE 6.0 — versioned app-shell cache with safe update behavior. */
+const CACHE_NAME = 'love-exe-shell-v6';
 const CACHE_PREFIX = 'love-exe-shell-';
 const APP_SHELL = [
   './',
@@ -7,6 +7,7 @@ const APP_SHELL = [
   './styles.css',
   './birthday-protocol.css',
   './ui-enhancements.css',
+  './creator-studio.css',
   './app.js',
   './birthday-protocol.js',
   './manifest.webmanifest',

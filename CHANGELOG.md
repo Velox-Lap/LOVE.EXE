@@ -1,25 +1,21 @@
 # LOVE.EXE — Changelog
 
+## 6.0 — Creator Studio Release
+- Added Creator Studio for editing/reordering Timeline chapters, Memory Archive story cards and the main letter without editing source files.
+- Added safe text-only rendering with bounded field lengths and item counts.
+- Added semantic Creator Studio tabs with keyboard arrow navigation and explicit panel relationships.
+- Added story content to Content Pack v3 while retaining support for legacy v1/v2 imports.
+- Added Creator Studio launchers to the desktop, Start menu, Quick Launch and Terminal.
+- Added 192px/512px PWA PNG fallbacks plus an SVG app icon; verified the declared raster dimensions and included all icons and Creator Studio CSS in the Service Worker app shell.
+- Added repository validation and GitHub Actions CI.
+
 ## 5.0 — Quality & Accessibility Release
-- Added a searchable Quick Launch palette using Ctrl/Cmd+K and a visible toolbar shortcut.
-- Added birthday-message preview so the author can review unsaved name, date, headline, message and signature values before saving.
-- Added an import review dialog that validates Content Packs before replacement, summarizes the contents, requires explicit acknowledgement, and offers an export-before-replace action.
-- Added stricter image MIME and size limits for uploads and Content Pack imports.
-- Added browser storage usage visibility and an explicit request for persistent storage where supported.
-- Added an app-level reduced-motion option and synchronization with the operating-system `prefers-reduced-motion` setting.
-- Improved keyboard focus handling for app windows, dialogs, protocol stages and the command palette.
-- Added progress-bar semantics and live terminal status regions.
-- Improved PWA caching: network-first navigation, stale-while-revalidate for same-origin app-shell assets, and a versioned cache name.
-- Removed remote Google Fonts dependencies; offline operation now uses local system font stacks.
-- Honored reduced motion during desktop reveal and handled a rejected Web Audio resume promise without an unhandled rejection.
-- Kept the existing Birthday Protocol, Desktop OS, local archive, Tech Lab and manual Content Transfer.
+- Added searchable Quick Launch using Ctrl/Cmd+K.
+- Added birthday-message preview and safer Content Pack import review.
+- Added image upload limits, storage visibility and persistent-storage request.
+- Improved reduced-motion handling, keyboard focus and dialog accessibility.
+- Updated PWA caching and removed the remote Google Fonts dependency.
 
 ## 4.0 — The Birthday Protocol
-- Added a terminal-style BIOS boot sequence with typewriter output and progress.
-- Added a fictional system diagnostics animation; it does not inspect files or devices.
-- Added a visual-only remote handshake simulation; it makes no network request and provides no remote access.
-- Added a three-fragment puzzle and a personalized birthday reveal.
-- Added sound toggle, glitch transitions, mobile layout and reduced-motion support.
-
-## Earlier builds
-See prior package notes for Build 01–03 features.
+- Added terminal-style BIOS boot, fictional diagnostics, visual-only remote handshake, three-fragment puzzle and personalized birthday reveal.
+- Added sound toggle, glitch transitions and mobile layout.

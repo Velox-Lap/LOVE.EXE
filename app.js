@@ -26,7 +26,8 @@
     music: { title: 'Little Soundtrack', icon: '♫', width: 590, height: 570 },
     lab: { title: 'Tech Lab', icon: '⌬', width: 680, height: 590 },
     secret: { title: 'Secret.exe', icon: '✦', width: 560, height: 560 },
-    settings: { title: 'System Settings', icon: '⚙', width: 680, height: 650 }
+    settings: { title: 'System Settings', icon: '⚙', width: 680, height: 650 },
+    creator: { title: 'Creator Studio', icon: '✎', width: 760, height: 680 }
   };
 
   const MEMORY_ITEMS = {
@@ -60,8 +61,27 @@
     theme: 'rose',
     reduceMotion: false
   };
+  const STORY_KEY = 'love-exe-story-v1';
+  const DEFAULT_STORY = {
+    timeline: [
+      { id: 'first-hello', date: 'THE BEGINNING · M.4', title: 'First hello', body: 'วันแรกที่ได้พบกันในช่วงเริ่มต้น ม.4 — จุดเริ่มต้นของเรื่องราวที่ตอนนั้นยังไม่รู้ว่าจะสำคัญแค่ไหน', tag: 'CHAPTER 001', symbol: '✦' },
+      { id: 'new-chapter', date: '31 JULY 2026', title: 'A new chapter begins', body: 'วันที่เราเริ่มต้นความสัมพันธ์ — 31 กรกฎาคม 2026', tag: 'CHAPTER 002', symbol: '♡' },
+      { id: 'next-save-point', date: 'NEXT SAVE POINT', title: 'Something wonderful', body: 'บทต่อไปยังเขียนไม่เสร็จ และนั่นเป็นเรื่องดี', tag: 'COMING SOON', symbol: '＋' }
+    ],
+    memories: [
+      { id: 'first', title: 'The First Chapter', text: 'ช่วงแรกที่เราได้รู้จักกันในวันแรกของ ม.4 ลองแทนที่ข้อความนี้ด้วยเรื่องจริงที่คุณจำได้ เช่น บทสนทนาแรกหรือรายละเอียดเล็ก ๆ ที่ยังจำได้', art: '☼', tag: 'THE BEGINNING' },
+      { id: 'little', title: 'Little Moments', text: 'พื้นที่สำหรับเรื่องเล็ก ๆ ที่มีความหมาย อาจเป็นมุกตลก รูปถ่าย หรือวันธรรมดาที่กลายเป็นวันที่น่าจดจำ', art: '✿', tag: 'EVERYDAY MAGIC' },
+      { id: 'future', title: 'To Be Continued', text: 'ยังมีสถานที่ เพลง เกม และประสบการณ์อีกมากมายที่รอให้เราเพิ่มลงในคลังความทรงจำ', art: '✧', tag: 'UPCOMING MEMORIES' }
+    ],
+    letter: {
+      heading: 'ถึงเธอ,',
+      body: 'ผมทำพื้นที่เล็ก ๆ นี้ขึ้นมา เพราะอยากให้มีที่เก็บเรื่องราวของเราในรูปแบบที่เธอน่าจะชอบ\n\nมันอาจเป็นแค่เว็บไซต์หนึ่งหน้า มีโค้ด มีหน้าต่าง มีเกม และมีอะไรให้ลองกด แต่ทุกส่วนถูกสร้างขึ้นด้วยความตั้งใจ\n\nขอบคุณที่เข้ามาเป็นส่วนหนึ่งในเรื่องราวของผม ต่อจากนี้ยังมีอีกหลายอย่างที่เราเขียนเพิ่มได้',
+      signature: '— from your developer ♥'
+    }
+  };
   const THEME_MAP = { rose: 'rose', mint: 'mint', lavender: 'lavender' };
   let currentSettings = loadSettings();
+  let currentStory = loadStory();
   const memoryObjectUrls = new Set();
   const openWindows = new Map();
   let highestZ = 10;
@@ -92,6 +112,65 @@
   function loadSettings() {
     try { return normalizeSettings(JSON.parse(safeStorageGet(SETTINGS_KEY, '{}'))); }
     catch { return { ...DEFAULT_SETTINGS }; }
+  }
+
+  function cleanStoryText(value, limit, fallback = '') {
+    const text = typeof value === 'string' ? value : fallback;
+    return text.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, limit);
+  }
+
+  function normalizeStory(source = {}) {
+    const input = source && typeof source === 'object' && !Array.isArray(source) ? source : {};
+    const usedIds = new Set();
+    const normalizeId = (value, prefix, index) => {
+      let id = typeof value === 'string' && /^[a-z0-9][a-z0-9_-]{0,47}$/i.test(value) ? value : `${prefix}-${index + 1}`;
+      if (usedIds.has(id)) id = `${prefix}-${index + 1}-${usedIds.size}`;
+      usedIds.add(id);
+      return id;
+    };
+    const timelineSource = Array.isArray(input.timeline) ? input.timeline : DEFAULT_STORY.timeline;
+    const memorySource = Array.isArray(input.memories) ? input.memories : DEFAULT_STORY.memories;
+    const timeline = timelineSource.slice(0, 40).map((item, index) => {
+      const value = item && typeof item === 'object' ? item : {};
+      return { id: normalizeId(value.id, 'chapter', index), date: cleanStoryText(value.date, 48), title: cleanStoryText(value.title, 90, 'Untitled chapter'), body: cleanStoryText(value.body, 1800), tag: cleanStoryText(value.tag, 48, `CHAPTER ${String(index + 1).padStart(3, '0')}`), symbol: cleanStoryText(value.symbol, 4, '✦') };
+    });
+    const memories = memorySource.slice(0, 30).map((item, index) => {
+      const value = item && typeof item === 'object' ? item : {};
+      return { id: normalizeId(value.id, 'memory', index), title: cleanStoryText(value.title, 90, 'Untitled memory'), text: cleanStoryText(value.text, 1800), art: cleanStoryText(value.art, 4, '✧'), tag: cleanStoryText(value.tag, 48, 'MEMORY') };
+    });
+    const letter = input.letter && typeof input.letter === 'object' && !Array.isArray(input.letter) ? input.letter : DEFAULT_STORY.letter;
+    return { timeline, memories, letter: { heading: cleanStoryText(letter.heading, 90, DEFAULT_STORY.letter.heading), body: cleanStoryText(letter.body, 6000, DEFAULT_STORY.letter.body), signature: cleanStoryText(letter.signature, 120, DEFAULT_STORY.letter.signature) } };
+  }
+
+  function loadStory() {
+    try { return normalizeStory(JSON.parse(safeStorageGet(STORY_KEY, '{}'))); }
+    catch { return normalizeStory(DEFAULT_STORY); }
+  }
+
+  function createStoryId(prefix) {
+    return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+  }
+
+  function refreshOpenStoryApps() {
+    openWindows.forEach((record, appId) => {
+      if (appId === 'timeline') renderTimeline(record.element);
+      else if (appId === 'memories') initializeMemories(record.element);
+      else if (appId === 'letters') renderLetterContent(record.element);
+    });
+  }
+
+  function saveStory(nextStory, successMessage = 'Story content saved locally.') {
+    const normalized = normalizeStory(nextStory);
+    try {
+      localStorage.setItem(STORY_KEY, JSON.stringify(normalized));
+      currentStory = normalized;
+      refreshOpenStoryApps();
+      showToast('STORY UPDATED', successMessage);
+      return true;
+    } catch {
+      showToast('SAVE FAILED', 'Browser storage is unavailable or full. Export a backup and check storage.');
+      return false;
+    }
   }
 
   function saveSettings(settings) {
@@ -337,6 +416,7 @@
   function initializeApp(appId, win) {
     switch (appId) {
       case 'memories': initializeMemories(win); break;
+      case 'timeline': initializeTimeline(win); break;
       case 'letters': initializeLetters(win); break;
       case 'terminal': initializeTerminal(win); break;
       case 'arcade': initializeArcade(win); break;
@@ -344,8 +424,53 @@
       case 'lab': initializeLab(win); break;
       case 'secret': initializeSecret(win); break;
       case 'settings': initializeSettings(win); break;
+      case 'creator': initializeCreatorStudio(win); break;
       default: break;
     }
+  }
+
+  function renderTimeline(win) {
+    const list = $('#timelineList', win);
+    if (!list) return;
+    list.replaceChildren();
+    if (!currentStory.timeline.length) {
+      const empty = document.createElement('p');
+      empty.className = 'creator-empty';
+      empty.textContent = 'No chapters yet. Open Creator Studio to add the first one.';
+      list.append(empty);
+      return;
+    }
+    currentStory.timeline.forEach((item) => {
+      const article = document.createElement('article'); article.className = 'timeline-item';
+      const node = document.createElement('span'); node.className = 'timeline-node'; node.textContent = item.symbol || '✦';
+      const date = document.createElement('div'); date.className = 'timeline-date'; date.textContent = item.date;
+      const title = document.createElement('h3'); title.textContent = item.title;
+      const body = document.createElement('p'); body.textContent = item.body;
+      const tag = document.createElement('span'); tag.className = 'timeline-tag'; tag.textContent = item.tag;
+      article.append(node, date, title, body, tag); list.append(article);
+    });
+  }
+
+  function initializeTimeline(win) { renderTimeline(win); }
+
+  function renderMemoryStories(win) {
+    const grid = $('#memoryGrid', win);
+    if (!grid) return;
+    grid.replaceChildren();
+    currentStory.memories.forEach((memory) => {
+      const card = document.createElement('button'); card.type = 'button'; card.className = 'memory-card'; card.dataset.memory = memory.id;
+      const art = document.createElement('span'); art.className = 'polaroid-art art-star'; art.textContent = memory.art || '✧';
+      const title = document.createElement('span'); title.className = 'memory-card-title'; title.textContent = memory.title;
+      const tag = document.createElement('small'); tag.textContent = memory.tag;
+      card.append(art, title, tag); grid.append(card);
+    });
+  }
+
+  function renderLetterContent(win) {
+    const heading = $('#letterHeading', win), body = $('#letterBody', win), signature = $('#letterSignature', win);
+    if (heading) heading.textContent = currentStory.letter.heading;
+    if (body) body.textContent = currentStory.letter.body;
+    if (signature) signature.textContent = currentStory.letter.signature;
   }
 
   function showSampleMemory(win, memory) {
@@ -414,8 +539,12 @@
     clearMemoryObjectUrls();
     const grid = $('#memoryGrid', win);
     const fileInput = $('#memoryUpload', win);
-    $$('[data-memory]', win).forEach((button) => {
-      button.addEventListener('click', () => showSampleMemory(win, MEMORY_ITEMS[button.dataset.memory]));
+    renderMemoryStories(win);
+    $('[data-memory]', win).forEach((button) => {
+      button.addEventListener('click', () => {
+        const memory = currentStory.memories.find((item) => item.id === button.dataset.memory);
+        if (memory) showSampleMemory(win, memory);
+      });
     });
 
     async function loadUploads() {
@@ -443,7 +572,7 @@
           grid.append(card);
         });
         const count = $('.archive-banner .archive-count', win);
-        if (count) count.textContent = `${items.length + 3} ITEMS`;
+        if (count) count.textContent = `${items.length + currentStory.memories.length} ITEMS`;
       } catch {
         showToast('ARCHIVE UNAVAILABLE', 'This browser could not open local photo storage.');
       }
@@ -484,6 +613,7 @@
   }
 
   function initializeLetters(win) {
+    renderLetterContent(win);
     const area = $('#letterNote', win);
     const saved = $('#savedNote', win);
     const storageKey = 'love-exe-personal-note';
@@ -502,6 +632,128 @@
         saved.hidden = false;
       }
     });
+  }
+
+  function initializeCreatorStudio(win) {
+    const tabs = $('[data-creator-tab]', win), panels = $('[data-creator-panel]', win);
+    const selectTab = (name, moveFocus = false) => {
+      tabs.forEach((button) => {
+        const selected = button.dataset.creatorTab === name;
+        button.classList.toggle('is-active', selected);
+        button.setAttribute('aria-selected', String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        if (selected && moveFocus) button.focus();
+      });
+      panels.forEach((panel) => { panel.hidden = panel.dataset.creatorPanel !== name; });
+    };
+    tabs.forEach((button, index) => {
+      button.addEventListener('click', () => selectTab(button.dataset.creatorTab));
+      button.addEventListener('keydown', (event) => {
+        if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        let nextIndex = index;
+        if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
+        if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
+        if (event.key === 'Home') nextIndex = 0;
+        if (event.key === 'End') nextIndex = tabs.length - 1;
+        selectTab(tabs[nextIndex].dataset.creatorTab, true);
+      });
+    });
+    const timelineForm=$('#creatorTimelineForm',win), timelineList=$('#creatorTimelineItems',win);
+    const tf={id:$('#creatorTimelineId',win),date:$('#creatorTimelineDate',win),title:$('#creatorTimelineTitle',win),body:$('#creatorTimelineBody',win),tag:$('#creatorTimelineTag',win),symbol:$('#creatorTimelineSymbol',win)};
+    const resetTimeline=()=>{timelineForm.reset();tf.id.value='';$('#creatorTimelineCancel',win).hidden=true;$('#creatorTimelineSave',win).textContent='ADD CHAPTER';};
+    const renderTimelineEditor=()=>{
+      timelineList.replaceChildren();
+      if(!currentStory.timeline.length){const empty=document.createElement('p');empty.className='creator-empty';empty.textContent='No chapters yet. Add the first chapter using the form.';timelineList.append(empty);}
+      currentStory.timeline.forEach((item,index)=>{
+        const row=document.createElement('article');row.className='creator-item';
+        const copy=document.createElement('div');copy.className='creator-item-copy';
+        const eyebrow=document.createElement('small');eyebrow.textContent=item.date||'UNDATED CHAPTER';
+        const heading=document.createElement('strong');heading.textContent=item.title;
+        const description=document.createElement('p');description.textContent=item.body;
+        copy.append(eyebrow,heading,description);
+        const actions=document.createElement('div');actions.className='creator-item-actions';
+        [['edit','EDIT'],['up','↑'],['down','↓'],['delete','DELETE']].forEach(([action,label])=>{
+          const button=document.createElement('button');button.type='button';button.className=action==='delete'?'pixel-button pixel-button-light creator-delete':'pixel-button pixel-button-light';
+          button.dataset.timelineAction=action;button.dataset.storyId=item.id;button.textContent=label;
+          button.disabled=(action==='up'&&index===0)||(action==='down'&&index===currentStory.timeline.length-1);
+          button.setAttribute('aria-label',`${label} ${item.title}`);actions.append(button);
+        });
+        row.append(copy,actions);timelineList.append(row);
+      });
+    };
+    timelineForm.addEventListener('submit',(event)=>{
+      event.preventDefault();const id=tf.id.value||createStoryId('chapter');
+      const entry={id,date:tf.date.value.trim(),title:tf.title.value.trim(),body:tf.body.value.trim(),tag:tf.tag.value.trim(),symbol:tf.symbol.value.trim()||'✦'};
+      const items=[...currentStory.timeline],index=items.findIndex(item=>item.id===id);
+      if(index>=0)items[index]=entry;else if(items.length<40)items.push(entry);else{showToast('CHAPTER LIMIT','Creator Studio supports up to 40 chapters.');return;}
+      if(saveStory({...currentStory,timeline:items},'Your timeline has been saved on this device.')){resetTimeline();renderTimelineEditor();}
+    });
+    $('#creatorTimelineNew',win).addEventListener('click',()=>{resetTimeline();tf.title.focus();});
+    $('#creatorTimelineCancel',win).addEventListener('click',resetTimeline);
+    timelineList.addEventListener('click',(event)=>{
+      const button=event.target.closest('[data-timeline-action]');if(!button)return;
+      const index=currentStory.timeline.findIndex(item=>item.id===button.dataset.storyId);if(index<0)return;
+      const items=[...currentStory.timeline],action=button.dataset.timelineAction;
+      if(action==='edit'){const item=items[index];Object.entries(tf).forEach(([key,field])=>{field.value=item[key]||'';});$('#creatorTimelineCancel',win).hidden=false;$('#creatorTimelineSave',win).textContent='SAVE CHANGES';tf.title.focus();}
+      else if(action==='delete'){if(!window.confirm(`Delete the chapter “${items[index].title}”?`))return;items.splice(index,1);if(saveStory({...currentStory,timeline:items},'The chapter was removed.')){resetTimeline();renderTimelineEditor();}}
+      else{const target=action==='up'?index-1:index+1;if(target<0||target>=items.length)return;[items[index],items[target]]=[items[target],items[index]];if(saveStory({...currentStory,timeline:items},'Timeline order updated.'))renderTimelineEditor();}
+    });
+
+    const memoryForm=$('#creatorMemoryForm',win),memoryList=$('#creatorMemoryItems',win);
+    const mf={id:$('#creatorMemoryId',win),title:$('#creatorMemoryTitle',win),tag:$('#creatorMemoryTag',win),art:$('#creatorMemoryArt',win),text:$('#creatorMemoryText',win)};
+    const resetMemory=()=>{memoryForm.reset();mf.id.value='';$('#creatorMemoryCancel',win).hidden=true;$('#creatorMemorySave',win).textContent='ADD MEMORY CARD';};
+    const renderMemoryEditor=()=>{
+      memoryList.replaceChildren();
+      if(!currentStory.memories.length){const empty=document.createElement('p');empty.className='creator-empty';empty.textContent='No memory cards yet. Add a card to begin the archive.';memoryList.append(empty);}
+      currentStory.memories.forEach((item,index)=>{
+        const row=document.createElement('article');row.className='creator-item';
+        const copy=document.createElement('div');copy.className='creator-item-copy';
+        const eyebrow=document.createElement('small');eyebrow.textContent=item.tag;
+        const heading=document.createElement('strong');heading.textContent=`${item.art} ${item.title}`;
+        const description=document.createElement('p');description.textContent=item.text;copy.append(eyebrow,heading,description);
+        const actions=document.createElement('div');actions.className='creator-item-actions';
+        [['edit','EDIT'],['up','↑'],['down','↓'],['delete','DELETE']].forEach(([action,label])=>{
+          const button=document.createElement('button');button.type='button';button.className=action==='delete'?'pixel-button pixel-button-light creator-delete':'pixel-button pixel-button-light';
+          button.dataset.memoryAction=action;button.dataset.storyId=item.id;button.textContent=label;
+          button.disabled=(action==='up'&&index===0)||(action==='down'&&index===currentStory.memories.length-1);
+          button.setAttribute('aria-label',`${label} ${item.title}`);actions.append(button);
+        });
+        row.append(copy,actions);memoryList.append(row);
+      });
+    };
+    memoryForm.addEventListener('submit',(event)=>{
+      event.preventDefault();const id=mf.id.value||createStoryId('memory');
+      const entry={id,title:mf.title.value.trim(),tag:mf.tag.value.trim(),art:mf.art.value.trim()||'✧',text:mf.text.value.trim()};
+      const items=[...currentStory.memories],index=items.findIndex(item=>item.id===id);
+      if(index>=0)items[index]=entry;else if(items.length<30)items.push(entry);else{showToast('MEMORY LIMIT','Creator Studio supports up to 30 memory cards.');return;}
+      if(saveStory({...currentStory,memories:items},'Your memory cards have been saved on this device.')){resetMemory();renderMemoryEditor();}
+    });
+    $('#creatorMemoryNew',win).addEventListener('click',()=>{resetMemory();mf.title.focus();});
+    $('#creatorMemoryCancel',win).addEventListener('click',resetMemory);
+    memoryList.addEventListener('click',(event)=>{
+      const button=event.target.closest('[data-memory-action]');if(!button)return;
+      const index=currentStory.memories.findIndex(item=>item.id===button.dataset.storyId);if(index<0)return;
+      const items=[...currentStory.memories];
+      if(button.dataset.memoryAction==='edit'){const item=items[index];Object.entries(mf).forEach(([key,field])=>{field.value=item[key]||'';});$('#creatorMemoryCancel',win).hidden=false;$('#creatorMemorySave',win).textContent='SAVE CHANGES';mf.title.focus();}
+      else if(button.dataset.memoryAction==='delete'){if(!window.confirm(`Delete the memory card “${items[index].title}”?`))return;items.splice(index,1);if(saveStory({...currentStory,memories:items},'The memory card was removed.')){resetMemory();renderMemoryEditor();}}
+      else {
+        const target = button.dataset.memoryAction === 'up' ? index - 1 : index + 1;
+        if (target < 0 || target >= items.length) return;
+        [items[index], items[target]] = [items[target], items[index]];
+        if (saveStory({ ...currentStory, memories: items }, 'Memory card order updated.')) renderMemoryEditor();
+      }
+    });
+
+    $('#creatorLetterForm',win).addEventListener('submit',(event)=>{
+      event.preventDefault();
+      const letter={heading:$('#creatorLetterHeading',win).value.trim(),body:$('#creatorLetterBody',win).value.trim(),signature:$('#creatorLetterSignature',win).value.trim()};
+      saveStory({...currentStory,letter},'Your main letter has been saved on this device.');
+    });
+    $('#creatorLetterHeading',win).value=currentStory.letter.heading;
+    $('#creatorLetterBody',win).value=currentStory.letter.body;
+    $('#creatorLetterSignature',win).value=currentStory.letter.signature;
+    renderTimelineEditor();renderMemoryEditor();selectTab('timeline');
   }
 
   function blobToDataUrl(blob) {
@@ -540,10 +792,11 @@
       })));
       const pack = {
         format: 'LOVE.EXE-CONTENT-PACK',
-        version: 2,
-        appVersion: '5.0.0',
+        version: 3,
+        appVersion: '6.0.0',
         exportedAt: new Date().toISOString(),
         settings: currentSettings,
+        story: currentStory,
         personalNote: safeStorageGet('love-exe-personal-note', ''),
         signalUnlocked: safeStorageGet('love-exe-signal-unlocked') === '1',
         memories
@@ -590,7 +843,7 @@
     }
     try {
       const pack = JSON.parse(await file.text());
-      if (!pack || pack.format !== 'LOVE.EXE-CONTENT-PACK' || ![1, 2].includes(pack.version)) {
+      if (!pack || pack.format !== 'LOVE.EXE-CONTENT-PACK' || ![1, 2, 3].includes(pack.version)) {
         throw new Error('This file is not a supported LOVE.EXE content pack.');
       }
       if (!pack.settings || typeof pack.settings !== 'object' || Array.isArray(pack.settings) || !Array.isArray(pack.memories)) {
@@ -598,6 +851,7 @@
       }
       if (pack.memories.length > 100) throw new Error('A content pack may contain up to 100 photos.');
       const importedSettings = normalizeSettings(pack.settings);
+      const importedStory = normalizeStory(pack.story || DEFAULT_STORY);
       const importedMemories = pack.memories.map((item) => {
         if (!item || typeof item !== 'object') throw new Error('A memory entry is invalid.');
         return {
@@ -610,13 +864,15 @@
       if (photoBytes > 60 * 1024 * 1024) throw new Error('The combined photo archive exceeds the 60 MB import limit.');
       const note = typeof pack.personalNote === 'string' ? pack.personalNote.slice(0, 20000) : '';
       const unlocked = pack.signalUnlocked === true;
-      pendingImport = { settings: importedSettings, memories: importedMemories, note, unlocked, photoBytes, fileName: file.name, version: pack.version };
+      pendingImport = { settings: importedSettings, story: importedStory, memories: importedMemories, note, unlocked, photoBytes, fileName: file.name, version: pack.version };
       const summary = $('#importPreviewSummary');
       summary.replaceChildren();
       const rows = [
         ['File', pendingImport.fileName],
         ['Package format', `LOVE.EXE content pack v${pendingImport.version}`],
-        ['Photos', `${importedMemories.length} item(s)`],
+        ['Photos', `${importedMemories.length} uploaded photo(s)`],
+        ['Timeline chapters', `${importedStory.timeline.length} item(s)`],
+        ['Memory cards', `${importedStory.memories.length} item(s)`],
         ['Photo data', `${(photoBytes / 1024 / 1024).toFixed(2)} MB`],
         ['Profile', importedSettings.partnerName || 'Unnamed user'],
         ['Exported', pack.exportedAt ? new Date(pack.exportedAt).toLocaleString() : 'Unknown']
@@ -649,22 +905,27 @@
       localStorage.removeItem(probeKey);
       const oldMemories = await idbRequest('memories', 'readonly', (store) => store.getAll());
       const oldSettings = currentSettings;
+      const oldStory = currentStory;
       const oldNote = safeStorageGet('love-exe-personal-note', '');
       const oldUnlocked = safeStorageGet('love-exe-signal-unlocked', '0');
       try {
         await replaceMemoryArchive(pendingImport.memories);
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(pendingImport.settings));
+        localStorage.setItem(STORY_KEY, JSON.stringify(pendingImport.story));
         localStorage.setItem('love-exe-personal-note', pendingImport.note);
         localStorage.setItem('love-exe-signal-unlocked', pendingImport.unlocked ? '1' : '0');
         currentSettings = pendingImport.settings;
+        currentStory = pendingImport.story;
         signalUnlocked = pendingImport.unlocked;
         applySettings();
       } catch (error) {
         await replaceMemoryArchive(oldMemories);
         localStorage.setItem(SETTINGS_KEY, JSON.stringify(oldSettings));
+        localStorage.setItem(STORY_KEY, JSON.stringify(oldStory));
         localStorage.setItem('love-exe-personal-note', oldNote);
         localStorage.setItem('love-exe-signal-unlocked', oldUnlocked);
         currentSettings = oldSettings;
+        currentStory = oldStory;
         applySettings();
         throw error;
       }
@@ -760,6 +1021,7 @@
       await importContentPack(file, transferFeedback);
       event.target.value = '';
     });
+    $('#openCreatorFromSettings', win).addEventListener('click', () => openApp('creator'));
     $('#previewBirthday', win).addEventListener('click', () => {
       const partner = fields.partnerName.value.trim() || DEFAULT_SETTINGS.partnerName;
       const title = (fields.birthdayTitle.value.trim() || DEFAULT_SETTINGS.birthdayTitle).replaceAll('[NAME]', partner).replaceAll('{name}', partner);
@@ -856,7 +1118,7 @@
       if (command === 'clear') {
         output.replaceChildren();
       } else if (command === 'open') {
-        const aliases = { memories: 'memories', timeline: 'timeline', letters: 'letters', terminal: 'terminal', arcade: 'arcade', game: 'arcade', music: 'music', lab: 'lab', secret: 'secret', settings: 'settings' };
+        const aliases = { memories: 'memories', timeline: 'timeline', letters: 'letters', terminal: 'terminal', arcade: 'arcade', game: 'arcade', music: 'music', lab: 'lab', secret: 'secret', settings: 'settings', creator: 'creator', studio: 'creator' };
         if (aliases[argument]) {
           appendTerminalLine(output, `Launching ${argument}…`, 'terminal-result');
           openApp(aliases[argument]);
