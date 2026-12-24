@@ -18,3 +18,5 @@
 
 /* Pairing controls */
 .invite-code{margin:14px 0;padding:14px;border:1px dashed var(--cyan);background:#061421;color:var(--cyan);font:12px/1.7 var(--mono);overflow-wrap:anywhere;user-select:all}.pair-join-form{display:grid;gap:9px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}.pair-join-form label{font:9px var(--mono);color:#8fa7bd}.pair-join-form input{width:100%;padding:12px;background:#071321;border:1px solid #29445d;color:#e6f2ff;font:12px var(--mono);letter-spacing:.06em}.pair-join-form button:disabled{opacity:.45;cursor:not-allowed}
+
+.shared-memory-feed{display:grid;gap:10px;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}.shared-memory-heading{color:var(--cyan)}.shared-memory-card{border-color:#24445a;background:#091a29}.shared-memory-card .memory-actions span{color:var(--cyan)}
