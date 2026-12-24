@@ -42,3 +42,12 @@ npm run preview
 ## Planned follow-on work
 
 Choice, ranking and scale question formats, secure invite-code pairing, server-enforced shared-memory access, export/import recovery, media gallery, 2D game runtime, co-op missions and optional AI services.
+
+
+## Two-account pairing
+
+The platform supports anonymous, no-sign-up pairing between two browser identities. One player creates a one-time invite; the other joins using the 32-character hexadecimal token. The server stores only a SHA-256 hash of the token and consumes it when the second account joins. A pending invite can be rotated if the original token is lost.
+
+Pairing does not make all data public. Memories and question answers remain private unless their owner explicitly marks them shared. Row Level Security grants a paired account read access only to shared records; updates and deletes remain owner-only. Player profile names are visible to the paired account so the two players can be identified in comparisons.
+
+Anonymous sessions are tied to browser storage. Clearing browser data can permanently lose access to that anonymous identity and its cloud records. Account recovery, unpairing, and transfer to a new device are not implemented. Do not use this as a vault for credentials or sensitive personal information.
