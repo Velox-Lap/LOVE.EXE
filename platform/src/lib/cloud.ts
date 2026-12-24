@@ -80,3 +80,24 @@ export async function syncAnswer(answer: QuestionAnswer, ownerId: string): Promi
   }, { onConflict: 'profile_id,question_id' });
   if (error) throw error;
 }
+
+export type CoupleStatus = { coupleId: string; status: 'pending' | 'active' | 'closed'; memberCount: number };
+export async function createCoupleInvite(inviteCode: string): Promise<string> {
+  if (!supabase) throw new Error('Cloud sync is unavailable.');
+  const { data, error } = await supabase.rpc('create_couple_invite', { p_invite_code: inviteCode });
+  if (error) throw error;
+  return data as string;
+}
+export async function joinCoupleInvite(inviteCode: string): Promise<string> {
+  if (!supabase) throw new Error('Cloud sync is unavailable.');
+  const { data, error } = await supabase.rpc('join_couple_invite', { p_invite_code: inviteCode });
+  if (error) throw error;
+  return data as string;
+}
+export async function loadCoupleStatus(): Promise<CoupleStatus | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('get_my_couple_status');
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : null;
+  return row ? { coupleId: row.couple_id, status: row.status, memberCount: row.member_count } : null;
+}
