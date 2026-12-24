@@ -8,7 +8,12 @@ async function enterDesktopThroughTestShortcut(page) {
 }
 
 async function openCreatorStudio(page) {
-  await page.locator('.desktop-icon[data-open="creator"]').click();
+  // Use Quick Launch so every app remains testable even when its desktop icon
+  // is below the current viewport on shorter screens.
+  await page.locator('#commandButton').click();
+  const launcher = page.locator('#commandResults [data-command-app="creator"]');
+  await expect(launcher).toBeVisible();
+  await launcher.click();
   const studio = page.locator('.app-window[data-app-id="creator"]');
   await expect(studio).toBeVisible();
   return studio;
@@ -23,8 +28,10 @@ test('Birthday Protocol completes the real boot, puzzle, reveal and desktop path
   await page.locator('#bootEnter').click();
 
   await expect(page.locator('#protocolPuzzle')).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: '31 JULY 2026' }).click();
-  await page.getByRole('button', { name: '29 DECEMBER' }).click();
+  await page.getByRole('button', { name: '31 JULY 2026', exact: true }).click();
+  await expect(page.locator('#puzzleQuestion')).toHaveText('When is the special user’s birthday?');
+  await page.getByRole('button', { name: '29 DECEMBER', exact: true }).click();
+  await expect(page.locator('#puzzleQuestion')).toHaveText('Decode this binary word to unlock the birthday file.');
   await expect(page.locator('#puzzleAnswerForm')).toBeVisible();
   await page.locator('#puzzleAnswer').fill('LOVE');
   await page.locator('#puzzleAnswerForm button[type="submit"]').click();
