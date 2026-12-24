@@ -79,7 +79,7 @@ The repository GitHub Actions workflow runs both checks on pushes and pull reque
 - `birthday-protocol.js` — boot sequence, puzzle, sound and reveal
 - `service-worker.js` — app-shell caching and offline behavior
 - `manifest.webmanifest` — installable PWA metadata
-- `assets/` — SVG and PNG app icons
+- `assets/` — SVG app icon
 - `scripts/validate.mjs` — repository integrity checks
 - `TEST-REPORT.md` — automated and manual acceptance checks
 

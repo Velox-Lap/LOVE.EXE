@@ -9,7 +9,7 @@ Scope: static source validation and CI preparation. Browser-level acceptance rem
 - Editable content is rendered with DOM nodes and `textContent`, never with HTML injection.
 - Text lengths and item counts are bounded: 40 timeline chapters, 30 memory cards.
 - Content Pack v3 includes the story model and keeps v1/v2 imports compatible.
-- SVG/PNG icons are supplied for the paths referenced by the HTML and PWA manifest.
+- The SVG icon referenced by the HTML and PWA manifest is supplied.
 - Service Worker app-shell precache includes Creator Studio CSS and all local icon files.
 - GitHub Actions runs repository validation and JavaScript syntax checks.
 
