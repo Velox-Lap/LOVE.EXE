@@ -17,20 +17,28 @@ npm run build
 npm run preview
 ```
 
-## Current slice (0.1.0)
+## Current implementation
 
-- Accountless local guest profiles (up to two profiles on one browser).
-- IndexedDB persistence for profiles and memory records.
-- Virtual desktop navigation.
-- Memory Journal create/list/delete.
-- Daily Question prompt.
-- Safe app-scoped terminal commands.
-- Responsive dark sci-fi / pixel-minimal design direction.
+- Accountless guest onboarding with up to two local player profiles.
+- IndexedDB persistence for profiles, memories and per-player question answers.
+- Supabase anonymous authentication and cloud sync when enabled for the browser session.
+- Row Level Security on user-owned database records.
+- 60 categorized starter questions across ten categories.
+- Private-by-default answers with explicit opt-in sharing labels.
+- Local two-player answer comparison that only displays answers both players marked shared.
+- Memory journal create/list/delete.
+- Daily question prompt.
+- Safe app-scoped terminal commands; no OS shell or device file access.
+- Responsive dark sci-fi interface.
 
-## Not yet implemented
+## Important privacy and recovery limits
 
-Cloud sync, Supabase pairing, media uploads, 2D game runtime, AI services, and multiplayer are deliberately not simulated as working features. The UI labels these as planned or pending. Do not add secrets to the frontend.
+- Guest profiles on one browser are local player profiles under that browser's anonymous Supabase identity. They are not separate authenticated people.
+- A separate device receives a different anonymous identity. Cross-device pairing, secure shared access and account recovery are not implemented yet.
+- Marking an answer as shared does not currently grant access to another account. It is only an opt-in state for local comparison until pairing is implemented.
+- Anonymous cloud sessions may be lost if browser storage is cleared. Do not store passwords, credentials, highly sensitive information or identifying private details.
+- The app does not access the device filesystem, OS processes or third-party networks.
 
-## Data note
+## Planned follow-on work
 
-This preview stores data in the current browser's IndexedDB. Clearing browser site data can remove it. Do not store passwords, credentials, or highly sensitive information. Cloud recovery and export/import are planned follow-on work.
+Question formats beyond free text, larger question library, secure invite-code pairing, server-enforced shared-memory access, export/import recovery, media gallery, 2D game runtime, co-op missions and optional AI services.
