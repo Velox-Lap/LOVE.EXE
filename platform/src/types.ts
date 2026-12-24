@@ -20,7 +20,7 @@ export type QuestionAnswer = {
   id: string;
   profileId: string;
   questionId: string;
-  answer: string;
+  answer: string; // Text or a JSON-encoded structured response.
   visibility: 'private' | 'shared';
   updatedAt: string;
 };
