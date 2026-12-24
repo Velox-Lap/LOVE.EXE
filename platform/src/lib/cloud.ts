@@ -74,7 +74,7 @@ export async function removeCloudMemory(id: string): Promise<void> {
 export async function syncAnswer(answer: QuestionAnswer, ownerId: string): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.from('question_answers').upsert({
-    id: answer.id, owner_id: ownerId, profile_id: answer.profileId,
+    owner_id: ownerId, profile_id: answer.profileId,
     question_id: answer.questionId, answer: answer.answer,
     visibility: answer.visibility, updated_at: answer.updatedAt
   }, { onConflict: 'profile_id,question_id' });
