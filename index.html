@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171824">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <meta name="description" content="LOVE.EXE — a tiny retro digital world, made just for you.">
+  <title>LOVE.EXE 5.0 — The Birthday Protocol</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="birthday-protocol.css">
+  <link rel="stylesheet" href="ui-enhancements.css">
+  <script src="app.js" defer></script>
+  <script src="birthday-protocol.js" defer></script>
+</head>
+<body>
+  <div class="boot-screen protocol-screen" id="bootScreen" role="region" aria-label="LOVE.EXE Birthday Protocol">
+    <div class="protocol-noise" aria-hidden="true"></div>
+    <header class="protocol-topline">
+      <span class="protocol-brand"><b>♥</b> LOVE.EXE <i>/</i> BIRTHDAY PROTOCOL</span>
+      <span class="protocol-version">SYSTEM BUILD 05.24</span>
+    </header>
+    <main class="protocol-stage" id="protocolStage">
+      <section class="protocol-card protocol-welcome" id="protocolWelcome">
+        <div class="protocol-emblem">♥</div>
+        <p class="protocol-kicker">VELOX SYSTEMS PRESENTS</p>
+        <h1>LOVE<span>.</span>EXE</h1>
+        <p class="protocol-subtitle">A birthday surprise is waiting inside.</p>
+        <div class="protocol-meta"><span>RETRO DIGITAL EXPERIENCE</span><span>VERSION 5.0</span></div>
+        <button class="boot-enter protocol-primary" id="bootEnter" type="button">POWER ON <span>↗</span></button>
+        <p class="protocol-small-note">เสียงจะเริ่มหลังจากกดปุ่ม · SOUND CAN BE MUTED</p>
+      </section>
+      <section class="protocol-card protocol-console" id="protocolConsole" hidden>
+        <div class="protocol-console-head"><span><i></i><i></i><i></i></span><b id="protocolPhaseLabel">BIOS INITIALIZATION</b><span>LOVE.EXE</span></div>
+        <div class="protocol-terminal-output" id="protocolTerminal" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+        <div class="protocol-progress-track" role="progressbar" aria-label="Boot progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="protocolProgressBar"><span id="protocolProgress"></span></div>
+        <div class="protocol-console-foot"><span id="protocolStatus">WAITING FOR USER INPUT</span><span id="protocolPercent">00%</span></div>
+      </section>
+      <section class="protocol-card protocol-stage-card" id="protocolScan" hidden>
+        <p class="protocol-kicker">PHASE 02 / DIAGNOSTICS</p><h2>Memory integrity scan</h2>
+        <p class="protocol-description">Running a fictional diagnostic of this little digital world.</p>
+        <div class="scan-list" id="scanList"></div>
+        <div class="protocol-progress-track" role="progressbar" aria-label="Simulated scan progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="scanProgressBar"><span id="scanProgress"></span></div>
+        <div class="protocol-console-foot"><span id="scanStatus">SIMULATION ONLY · NO DEVICE OR FILE ACCESS</span><span id="scanPercent">00%</span></div>
+      </section>
+      <section class="protocol-card protocol-stage-card" id="protocolRemote" hidden>
+        <p class="protocol-kicker">PHASE 03 / REMOTE HANDSHAKE</p><h2>Establishing a special connection</h2>
+        <p class="protocol-description">A visual-only connection sequence. No network request is made.</p>
+        <div class="remote-visual" aria-hidden="true">
+          <div class="remote-orbit orbit-one"></div><div class="remote-orbit orbit-two"></div>
+          <div class="remote-node node-local">YOU</div><div class="remote-node node-heart">♥</div><div class="remote-node node-remote">HER</div>
+          <svg viewBox="0 0 420 150" preserveAspectRatio="none"><path d="M65 76 C130 8 288 8 355 76"/><path d="M65 76 C130 144 288 144 355 76"/></svg>
+        </div>
+        <div class="remote-stats"><div><small>REMOTE NODE</small><strong>HER LITTLE WORLD</strong></div><div><small>LINK STATUS</small><strong id="remoteStatus">SEARCHING...</strong></div><div><small>SIGNAL</small><strong id="remoteSignal">-- dB</strong></div></div>
+        <div class="remote-log" id="remoteLog" role="log" aria-live="polite" aria-relevant="additions" tabindex="0"></div>
+        <p class="protocol-disclaimer">VISUAL SIMULATION · NO DEVICE ACCESS · NO REMOTE CONTROL</p>
+      </section>
+      <section class="protocol-card protocol-stage-card puzzle-card" id="protocolPuzzle" hidden>
+        <p class="protocol-kicker">PHASE 04 / AUTHORIZATION</p><h2>One last little puzzle</h2>
+        <p class="protocol-description">Restore three memory fragments to unlock the birthday file.</p>
+        <div class="puzzle-progress" id="puzzleProgress"><i class="is-current"></i><i></i><i></i></div>
+        <p class="puzzle-counter" id="puzzleCounter">FRAGMENT 01 / 03</p>
+        <h3 id="puzzleQuestion">Which date marks the beginning of this chapter?</h3>
+        <div class="puzzle-options" id="puzzleOptions"></div>
+        <div class="puzzle-binary" id="puzzleBinary" hidden></div>
+        <form class="puzzle-answer-form" id="puzzleAnswerForm" hidden><label for="puzzleAnswer">DECODED WORD</label><div><input id="puzzleAnswer" maxlength="12" autocomplete="off" spellcheck="false" placeholder="TYPE YOUR ANSWER"><button class="protocol-primary" type="submit">VERIFY ↗</button></div></form>
+        <p class="puzzle-feedback" id="puzzleFeedback" aria-live="polite"></p>
+        <button class="protocol-hint" id="puzzleHint" type="button">NEED A HINT?</button>
+      </section>
+      <section class="protocol-card birthday-reveal" id="protocolBirthday" hidden>
+        <div class="birthday-sparkles" aria-hidden="true"></div>
+        <p class="protocol-kicker">PHASE 05 / FILE DECRYPTED</p>
+        <div class="birthday-cake" aria-hidden="true">🎂</div>
+        <p class="birthday-date" id="birthdayDateLabel">29 DECEMBER</p>
+        <h2 id="birthdayTitle">HAPPY BIRTHDAY!</h2>
+        <p class="birthday-subtitle">A little surprise, made just for you.</p>
+        <button class="protocol-primary birthday-open-letter" id="birthdayOpenLetter" type="button">OPEN YOUR MESSAGE <span>♥</span></button>
+        <div class="birthday-letter" id="birthdayLetter" hidden>
+          <div class="birthday-letter-top">A NOTE FROM YOUR DEVELOPER</div>
+          <p id="birthdayMessage" tabindex="-1"></p>
+          <div class="birthday-signature" id="birthdaySignature">— with care, VELOX</div>
+        </div>
+        <button class="protocol-primary birthday-enter" id="birthdayEnterDesktop" type="button" hidden>ENTER YOUR LITTLE WORLD <span>↗</span></button>
+      </section>
+      <button class="protocol-skip" id="protocolSkip" type="button" hidden>SKIP INTRO · TEST MODE</button>
+    </main>
+    <footer class="protocol-footer"><span>LOCAL EXPERIENCE / NO REAL SYSTEM SCAN</span><div class="protocol-footer-controls"><button id="protocolMotionToggle" type="button" aria-pressed="false">◌ MOTION ON</button><button id="protocolSoundToggle" type="button" aria-pressed="true">♫ SOUND ON</button></div><span>MADE WITH CARE</span></footer>
+  </div>
+
+  <main class="desktop" id="desktop" aria-label="LOVE.EXE desktop" hidden>
+    <div class="wallpaper-grid" aria-hidden="true"></div>
+    <div class="wallpaper-glow glow-one" aria-hidden="true"></div>
+    <div class="wallpaper-glow glow-two" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="topbar-brand"><span class="brand-heart">♥</span><span>LOVE.EXE</span><span class="topbar-divider">/</span><span class="topbar-muted">PERSONAL OS</span></div>
+      <div class="topbar-center"><span class="online-dot" aria-hidden="true"></span><span id="connectionState" role="status">LOCAL SYSTEM READY</span></div>
+      <div class="topbar-right"><button class="command-launcher" id="commandButton" type="button" aria-haspopup="dialog" aria-controls="commandPalette"><span aria-hidden="true">⌘</span> <span>QUICK LAUNCH</span> <kbd>Ctrl K</kbd></button><span class="topbar-chip" id="topbarUser">USER: SPECIAL</span><span class="topbar-clock" id="topClock">--:--</span></div>
+    </header>
+
+    <section class="desktop-area">
+      <div class="desktop-heading">
+        <p class="eyebrow" id="desktopEyebrow">WELCOME BACK, USER_001</p>
+        <h1 id="desktopHeadline">A little world <em>for you.</em></h1>
+        <p class="desktop-intro" id="desktopIntro">Some memories are better kept in their own little universe.</p>
+      </div>
+
+      <nav class="desktop-icons" aria-label="Applications">
+        <button class="desktop-icon" data-open="memories"><span class="app-icon icon-folder">▰<i>♥</i></span><span>Memories</span></button>
+        <button class="desktop-icon" data-open="timeline"><span class="app-icon icon-calendar">▦</span><span>Timeline</span></button>
+        <button class="desktop-icon" data-open="letters"><span class="app-icon icon-mail">✉</span><span>Letters</span></button>
+        <button class="desktop-icon" data-open="terminal"><span class="app-icon icon-terminal">&gt;_</span><span>Terminal</span></button>
+        <button class="desktop-icon" data-open="arcade"><span class="app-icon icon-game">✣</span><span>Arcade</span></button>
+        <button class="desktop-icon" data-open="music"><span class="app-icon icon-music">♫</span><span>Music Player</span></button>
+        <button class="desktop-icon" data-open="lab"><span class="app-icon icon-lab">⌬</span><span>Tech Lab</span></button>
+        <button class="desktop-icon" data-open="secret"><span class="app-icon icon-secret">✦</span><span>Secret.exe</span></button>
+        <button class="desktop-icon" data-open="settings"><span class="app-icon icon-settings">⚙</span><span>Settings</span></button>
+      </nav>
+
+      <aside class="desktop-widget widget-note">
+        <div class="widget-top"><span>✳ DAILY REMINDER</span><span class="widget-dot"></span></div>
+        <p class="widget-quote" id="widgetQuote">“You make ordinary days feel like saved favorites.”</p>
+        <span class="widget-foot" id="widgetFoot">A NOTE FROM THE DEVELOPER</span>
+      </aside>
+
+      <aside class="desktop-widget widget-status">
+        <div class="widget-top"><span>◈ SYSTEM STATUS</span><span class="status-live">LIVE</span></div>
+        <div class="status-row"><span>Memory</span><strong>∞ <small>saved</small></strong></div>
+        <div class="status-row"><span>Care.exe</span><strong class="status-good">RUNNING</strong></div>
+        <div class="status-row"><span>Since 31.07.2026</span><strong id="daysTogether">-- DAYS</strong></div>
+        <div class="status-meter"><i></i></div>
+        <span class="widget-foot">LOCAL-FIRST · BUILD 05</span>
+      </aside>
+
+      <div class="desktop-hint"><span class="hint-key">TIP</span> Select an icon or open an app from START to explore.</div>
+    </section>
+
+    <footer class="taskbar">
+      <button class="start-button" id="startButton" aria-label="Open start menu"><span class="start-symbol">♥</span><span>START</span></button>
+      <div class="taskbar-apps" id="taskbarApps" aria-label="Open applications"></div>
+      <div class="taskbar-tray"><span class="tray-signal">▂ ▄ ▆</span><span class="tray-volume">♫</span><span id="taskbarClock">--:--</span></div>
+    </footer>
+
+    <div class="start-menu" id="startMenu" hidden>
+      <div class="start-menu-head"><div class="start-avatar">♥</div><div><strong>LOVE.EXE</strong><small>Personal Digital World</small></div></div>
+      <p class="start-label">PINNED APPLICATIONS</p>
+      <div class="start-grid">
+        <button data-open="memories">▰ <span>Memories</span></button>
+        <button data-open="terminal">&gt;_ <span>Terminal</span></button>
+        <button data-open="arcade">✣ <span>Arcade</span></button>
+        <button data-open="letters">✉ <span>Letters</span></button>
+        <button data-open="music">♫ <span>Music</span></button>
+        <button data-open="timeline">▦ <span>Timeline</span></button>
+        <button data-open="lab">⌬ <span>Tech Lab</span></button>
+        <button data-open="secret">✦ <span>Secret.exe</span></button>
+        <button data-open="settings">⚙ <span>Settings</span></button>
+      </div>
+      <div class="start-menu-foot"><span>BUILD 05.24.12</span><button id="powerButton">⏻ CLOSE MENU</button></div>
+    </div>
+
+    <section class="window-layer" id="windowLayer" aria-label="Application windows"></section>
+    <div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <dialog class="utility-dialog command-palette" id="commandPalette" aria-labelledby="commandPaletteTitle">
+    <div class="utility-dialog-head"><div><p class="eyebrow">SYSTEM / APP INDEX</p><h2 id="commandPaletteTitle">Quick Launch</h2></div><button class="dialog-close" id="closeCommandPalette" type="button" aria-label="Close quick launch">×</button></div>
+    <label class="sr-only" for="commandSearch">Search applications</label>
+    <input class="command-search" id="commandSearch" type="search" placeholder="Search apps…" autocomplete="off">
+    <div class="command-results" id="commandResults">
+      <button type="button" data-command-app="memories"><b>▰</b><span><strong>Memory Archive</strong><small>Photos and little moments</small></span><kbd>01</kbd></button>
+      <button type="button" data-command-app="timeline"><b>▦</b><span><strong>Our Timeline</strong><small>Important chapters</small></span><kbd>02</kbd></button>
+      <button type="button" data-command-app="letters"><b>✉</b><span><strong>Letters for You</strong><small>Notes and messages</small></span><kbd>03</kbd></button>
+      <button type="button" data-command-app="terminal"><b>&gt;_</b><span><strong>Terminal</strong><small>Commands and easter eggs</small></span><kbd>04</kbd></button>
+      <button type="button" data-command-app="arcade"><b>✣</b><span><strong>Signal Match</strong><small>Memory matching game</small></span><kbd>05</kbd></button>
+      <button type="button" data-command-app="music"><b>♫</b><span><strong>Little Soundtrack</strong><small>Choose a local audio file</small></span><kbd>06</kbd></button>
+      <button type="button" data-command-app="lab"><b>⌬</b><span><strong>Tech Lab</strong><small>AI, binary, cipher and more</small></span><kbd>07</kbd></button>
+      <button type="button" data-command-app="secret"><b>✦</b><span><strong>Secret.exe</strong><small>Hidden message</small></span><kbd>08</kbd></button>
+      <button type="button" data-command-app="settings"><b>⚙</b><span><strong>System Settings</strong><small>Profile, accessibility and backup</small></span><kbd>09</kbd></button>
+    </div>
+    <p class="command-no-results" id="commandNoResults" hidden>No applications match that search.</p>
+    <p class="dialog-footnote">Press <kbd>Esc</kbd> to close · <kbd>Ctrl</kbd> + <kbd>K</kbd> to open</p>
+  </dialog>
+
+  <dialog class="utility-dialog birthday-preview-dialog" id="birthdayPreviewDialog" aria-labelledby="birthdayPreviewTitle">
+    <div class="utility-dialog-head"><div><p class="eyebrow">PREVIEW / UNSAVED CHANGES</p><h2 id="birthdayPreviewTitle">Birthday Reveal Preview</h2></div><button class="dialog-close" id="closeBirthdayPreview" type="button" aria-label="Close birthday preview">×</button></div>
+    <div class="birthday-preview-card"><p class="birthday-preview-date" id="previewBirthdayDate">29 DECEMBER</p><h3 id="previewBirthdayHeadline">HAPPY BIRTHDAY!</h3><p id="previewBirthdayMessage"></p><p class="birthday-preview-signature" id="previewBirthdaySignature">— with care</p></div>
+    <p class="dialog-footnote">This preview uses the values currently in Settings. Save Settings to keep them.</p>
+  </dialog>
+
+  <dialog class="utility-dialog import-preview-dialog" id="importPreviewDialog" aria-labelledby="importPreviewTitle">
+    <div class="utility-dialog-head"><div><p class="eyebrow">DATA TRANSFER / REVIEW</p><h2 id="importPreviewTitle">Import Content Pack</h2></div><button class="dialog-close" id="closeImportPreview" type="button" aria-label="Close import preview">×</button></div>
+    <div class="import-summary" id="importPreviewSummary"></div>
+    <p class="import-warning">This operation replaces the profile, saved note, game unlock and photo archive on this device. Review the package and create a backup before continuing.</p>
+    <button class="pixel-button pixel-button-light import-backup-button" id="backupBeforeImport" type="button">EXPORT CURRENT DATA FIRST ↓</button>
+    <label class="import-acknowledge"><input type="checkbox" id="importBackupAck"> I understand this replaces the current data and have made a backup or accept the replacement.</label>
+    <div class="settings-actions import-dialog-actions"><button class="pixel-button" id="confirmImport" type="button" disabled>REPLACE LOCAL DATA ↗</button><button class="pixel-button pixel-button-light" id="cancelImport" type="button">CANCEL</button></div>
+    <p class="dialog-footnote">Nothing changes until you select “Replace local data”.</p>
+  </dialog>
+
+  <template id="windowTemplate">
+    <article class="app-window" role="dialog" aria-modal="false" tabindex="-1">
+      <header class="window-titlebar">
+        <div class="window-title"><span class="window-app-icon">▰</span><span class="window-title-text">Application</span></div>
+        <div class="window-controls">
+          <button class="window-control minimize" aria-label="Minimize">−</button>
+          <button class="window-control maximize" aria-label="Maximize">□</button>
+          <button class="window-control close" aria-label="Close">×</button>
+        </div>
+      </header>
+      <div class="window-content"></div>
+      <footer class="window-statusbar"><span>LOVE.EXE // LOCAL SESSION</span><span class="window-status-right">READY</span></footer>
+    </article>
+  </template>
+
+  <template id="app-memories">
+    <div class="app-page memories-page">
+      <div class="page-heading"><div><p class="eyebrow">DIRECTORY / 01</p><h2>Memory Archive</h2><p class="page-subtitle">Little moments, kept somewhere safe.</p></div><span class="heading-stamp">READ ONLY ♥</span></div>
+      <div class="archive-banner"><span class="archive-symbol">▧</span><div><strong>MY FAVORITE FILES</strong><p>Add photos from this device. They stay in this browser.</p></div><label class="pixel-button upload-memory-label">＋ ADD PHOTOS<input id="memoryUpload" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" multiple></label></div>
+      <div class="memory-grid" id="memoryGrid">
+        <button class="memory-card" data-memory="first"><span class="polaroid-art art-sun">☼</span><span class="memory-card-title">The First Chapter</span><small>THE BEGINNING</small></button>
+        <button class="memory-card" data-memory="little"><span class="polaroid-art art-flower">✿</span><span class="memory-card-title">Little Moments</span><small>EVERYDAY MAGIC</small></button>
+        <button class="memory-card" data-memory="future"><span class="polaroid-art art-star">✧</span><span class="memory-card-title">To Be Continued</span><small>UPCOMING MEMORIES</small></button>
+      </div>
+      <div class="info-strip"><span>ⓘ</span> Photos are saved in this browser using IndexedDB. Clearing browser data may remove them.</div>
+    </div>
+  </template>
+
+  <template id="app-timeline">
+    <div class="app-page timeline-page">
+      <div class="page-heading"><div><p class="eyebrow">DATABASE / RELATIONSHIP_LOG</p><h2>Our Timeline</h2><p class="page-subtitle">A story that keeps getting new chapters.</p></div><span class="heading-stamp">CHRONOLOGICAL</span></div>
+      <div class="timeline-list">
+        <div class="timeline-item"><span class="timeline-node">✦</span><div class="timeline-date">THE BEGINNING · M.4</div><h3>First hello</h3><p>วันแรกที่ได้พบกันในช่วงเริ่มต้น ม.4 — จุดเริ่มต้นของเรื่องราวที่ตอนนั้นยังไม่รู้ว่าจะสำคัญแค่ไหน</p><span class="timeline-tag">CHAPTER 001</span></div>
+        <div class="timeline-item"><span class="timeline-node">♡</span><div class="timeline-date">31 JULY 2026</div><h3>A new chapter begins</h3><p>วันที่เราเริ่มต้นความสัมพันธ์ — 31 กรกฎาคม 2026</p><span class="timeline-tag">CHAPTER 002</span></div>
+        <div class="timeline-item timeline-future"><span class="timeline-node">＋</span><div class="timeline-date">NEXT SAVE POINT</div><h3>Something wonderful</h3><p>บทต่อไปยังเขียนไม่เสร็จ และนั่นเป็นเรื่องดี</p><span class="timeline-tag">COMING SOON</span></div>
+      </div>
+      <p class="timeline-footnote">วันแรกที่พบกันยังไม่ได้ระบุเป็นวันที่แน่นอน สามารถแก้ไขได้ในไฟล์ app.js</p>
+    </div>
+  </template>
+
+  <template id="app-letters">
+    <div class="app-page letter-page">
+      <div class="page-heading"><div><p class="eyebrow">OUTBOX / PERSONAL</p><h2>Letters for You</h2><p class="page-subtitle">A few words, stored between the lines.</p></div><span class="heading-stamp">PRIVATE NOTE</span></div>
+      <div class="letter-paper">
+        <div class="letter-topline"><span>TO: MY FAVORITE PERSON</span><span>♥</span></div>
+        <h3>ถึงเธอ,</h3>
+        <p>ผมทำพื้นที่เล็ก ๆ นี้ขึ้นมา เพราะอยากให้มีที่เก็บเรื่องราวของเราในรูปแบบที่เธอน่าจะชอบ</p>
+        <p>มันอาจเป็นแค่เว็บไซต์หนึ่งหน้า มีโค้ด มีหน้าต่าง มีเกม และมีอะไรให้ลองกด แต่ทุกส่วนถูกสร้างขึ้นด้วยความตั้งใจ</p>
+        <p>ขอบคุณที่เข้ามาเป็นส่วนหนึ่งในเรื่องราวของผม ต่อจากนี้ยังมีอีกหลายอย่างที่เราเขียนเพิ่มได้</p>
+        <p class="letter-sign">— from your developer <span>♥</span></p>
+      </div>
+      <div class="letter-editor"><label for="letterNote">WRITE A PERSONAL NOTE</label><textarea id="letterNote" placeholder="เพิ่มข้อความของคุณเองที่นี่..." rows="3"></textarea><div class="editor-actions"><span class="save-hint">บันทึกไว้ในอุปกรณ์นี้เท่านั้น</span><button class="pixel-button" id="saveLetter">SAVE NOTE ↗</button></div><p class="saved-note" id="savedNote" hidden></p></div>
+    </div>
+  </template>
+
+  <template id="app-terminal">
+    <div class="terminal-page">
+      <div class="terminal-toolbar"><span><i></i><i></i><i></i></span><span>guest@love-exe: ~</span><button id="clearTerminal">CLEAR</button></div>
+      <div class="terminal-output" id="terminalOutput"><p class="terminal-muted">LOVE.EXE SHELL [Version 2.0.0]</p><p>Copyright (c) VELOX SYSTEMS. All memories reserved.</p><p class="terminal-accent">Type <b>help</b> to see available commands.</p><p></p></div>
+      <form class="terminal-form" id="terminalForm"><label for="terminalInput">guest@love-exe:~$</label><input id="terminalInput" autocomplete="off" spellcheck="false" aria-label="Terminal command"><button type="submit">RUN</button></form>
+      <div class="terminal-footer">SIMULATED SHELL · COMMANDS DO NOT ACCESS YOUR COMPUTER</div>
+    </div>
+  </template>
+
+  <template id="app-arcade">
+    <div class="app-page arcade-page">
+      <div class="page-heading"><div><p class="eyebrow">ARCADE / MINI GAME 001</p><h2>Signal Match</h2><p class="page-subtitle">Find all matching pairs to restore the signal.</p></div><span class="heading-stamp">1 PLAYER</span></div>
+      <div class="game-hud"><div><small>MOVES</small><strong id="gameMoves">00</strong></div><div><small>MATCHED</small><strong id="gameMatched">0 / 6</strong></div><div><small>TIME</small><strong id="gameTime">00:00</strong></div></div>
+      <div class="game-board" id="gameBoard" aria-label="Memory matching game"></div>
+      <div class="game-controls"><p id="gameMessage">SYSTEM READY. FIND THE PAIRS.</p><button class="pixel-button" id="restartGame">↻ RESTART</button></div>
+      <div class="game-tip">TIP: จำตำแหน่งสัญลักษณ์ให้ดี แต่ละคู่ซ่อนอยู่คนละตำแหน่ง · COMPLETE TO UNLOCK A SECRET</div>
+    </div>
+  </template>
+
+  <template id="app-music">
+    <div class="app-page music-page">
+      <div class="page-heading"><div><p class="eyebrow">AUDIO / PLAYER_01</p><h2>Little Soundtrack</h2><p class="page-subtitle">Choose a song that reminds you of a moment.</p></div><span class="heading-stamp">LOCAL AUDIO</span></div>
+      <div class="cassette-player">
+        <div class="cassette-label"><span>LOVE.EXE MIXTAPE</span><span>NO. 001</span></div>
+        <div class="cassette-window"><div class="reel reel-left"><i></i></div><div class="tape-line"></div><div class="reel reel-right"><i></i></div></div>
+        <div class="cassette-bottom"><span>MADE WITH CARE</span><span>♥ SIDE A ♥</span></div>
+      </div>
+      <div class="track-info"><div class="equalizer" id="equalizer"><i></i><i></i><i></i><i></i><i></i></div><div><strong id="trackName">No track selected</strong><small id="trackStatus">LOAD AN AUDIO FILE TO BEGIN</small></div></div>
+      <div class="audio-controls"><label class="pixel-button file-button">＋ LOAD YOUR MUSIC<input id="audioFile" type="file" accept="audio/*"></label><button class="player-button" id="playAudio" disabled>▶</button><button class="player-button" id="stopAudio" disabled>■</button></div>
+      <audio id="audioElement"></audio>
+      <p class="music-note">เพลงจะเล่นจากไฟล์เสียงที่เลือกบนอุปกรณ์ของคุณ ไม่มีการฝังเพลงที่มีลิขสิทธิ์ไว้ในเว็บไซต์</p>
+    </div>
+  </template>
+
+  <template id="app-lab">
+    <div class="app-page lab-page">
+      <div class="page-heading"><div><p class="eyebrow">ENGINEERING / SANDBOX</p><h2>Tech Lab</h2><p class="page-subtitle">A tiny playground for curious minds.</p></div><span class="heading-stamp">EXPERIMENTAL</span></div>
+      <div class="lab-grid">
+        <button class="lab-module" data-lab="binary"><span class="module-icon">01</span><strong>Binary Encoder</strong><small>TEXT → BINARY</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="decode"><span class="module-icon">10</span><strong>Binary Decoder</strong><small>BINARY → TEXT</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="base64"><span class="module-icon">B64</span><strong>Base64 Studio</strong><small>ENCODE / DECODE</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="cipher"><span class="module-icon">ROT</span><strong>Cipher Lab</strong><small>CAESAR CIPHER</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="json"><span class="module-icon">{ }</span><strong>JSON Formatter</strong><small>VALIDATE / PRETTY PRINT</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="prompt"><span class="module-icon">AI</span><strong>Prompt Studio</strong><small>AI PROMPT COMPOSER</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="ohms"><span class="module-icon">Ω</span><strong>Ohm's Law Bench</strong><small>V = I × R</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="palette"><span class="module-icon">◈</span><strong>Pixel Palette</strong><small>COLOR EXPLORER</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="matrix"><span class="module-icon">⌗</span><strong>Signal Generator</strong><small>RANDOM DATA STREAM</small><span class="module-arrow">↗</span></button>
+        <button class="lab-module" data-lab="diagnostics"><span class="module-icon">⌬</span><strong>System Diagnostics</strong><small>RUN SELF-TEST</small><span class="module-arrow">↗</span></button>
+      </div>
+      <div class="lab-workbench" id="labWorkbench"><div class="workbench-placeholder"><span>⌘</span><strong>SELECT A MODULE</strong><p>Choose an experiment above to open the workbench.</p></div></div>
+      <div class="lab-disclaimer">SAFE SANDBOX · ไม่มีการสแกนเครือข่าย เข้าถึงไฟล์ หรือทดสอบระบบภายนอก</div>
+    </div>
+  </template>
+
+  <template id="app-secret">
+    <div class="app-page secret-page">
+      <div class="secret-emblem">✦</div>
+      <p class="eyebrow">ENCRYPTED DIRECTORY / 008</p>
+      <h2>One last little secret.</h2>
+      <p class="secret-copy">Complete Signal Match or enter the personal date code to reveal this message.</p>
+      <div class="secret-lock">▰ ▰ ▰ ▰</div>
+      <form id="secretForm" class="secret-form"><label for="secretCode">ACCESS CODE <span>DDMM</span></label><div><input id="secretCode" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"><button class="pixel-button" type="submit">UNLOCK ↗</button></div><p class="secret-feedback" id="secretFeedback" aria-live="polite"></p></form>
+      <div class="secret-reward" id="secretReward" hidden><span>✧ ACCESS GRANTED ✧</span><h3>Some things are worth keeping.</h3><p>วันที่ 31 กรกฎาคม 2026 คือวันที่บทใหม่ของเราเริ่มต้นขึ้น และนี่เป็นเพียงจุดเริ่มต้นของความทรงจำอีกมากมาย</p><button class="pixel-button" id="secretClose">BACK TO DESKTOP</button></div>
+      <p class="secret-footnote">HINT: complete the Signal Match game, or use the day and month.</p>
+    </div>
+  </template>
+
+  <template id="app-settings">
+    <div class="app-page settings-page">
+      <div class="page-heading"><div><p class="eyebrow">CONTROL PANEL / PERSONALIZATION</p><h2>System Settings</h2><p class="page-subtitle">Make this little world feel like yours.</p></div><span class="heading-stamp">LOCAL PROFILE</span></div>
+      <form id="settingsForm" class="settings-form">
+        <section class="settings-section"><div class="settings-section-title"><span>01</span><div><strong>PROFILE</strong><small>Names and welcome screen</small></div></div>
+          <label>Her display name<input id="settingPartner" maxlength="32" placeholder="e.g. my favorite user"></label>
+          <label>Your display name<input id="settingOwner" maxlength="32" placeholder="e.g. the developer"></label>
+          <label>Welcome headline<input id="settingHeadline" maxlength="70" placeholder="A little world for you."></label>
+          <label>Desktop subtitle<input id="settingIntro" maxlength="120" placeholder="A small world built with care."></label>
+        </section>
+        <section class="settings-section birthday-settings-section"><div class="settings-section-title"><span>02</span><div><strong>BIRTHDAY PROTOCOL</strong><small>Customize the final surprise and personal letter</small></div></div>
+          <label>Birthday date label<input id="settingBirthdayDate" maxlength="32" placeholder="29 DECEMBER"></label>
+          <label>Birthday headline<input id="settingBirthdayTitle" maxlength="90" placeholder="HAPPY BIRTHDAY, [NAME]!"></label>
+          <label>Personal birthday message<textarea id="settingBirthdayMessage" rows="4" maxlength="1200" placeholder="Write a message that only you can write..."></textarea></label>
+          <div class="settings-actions"><button class="pixel-button pixel-button-light" id="previewBirthday" type="button">PREVIEW REVEAL ↗</button></div>
+          <p class="settings-note">ข้อความนี้จะแสดงหลังแก้ปริศนาครบทั้ง 3 ข้อ โดยสามารถแก้ไขได้ก่อนเผยแพร่เว็บไซต์</p>
+        </section>
+        <section class="settings-section"><div class="settings-section-title"><span>03</span><div><strong>DESKTOP NOTE</strong><small>Customize the widget message</small></div></div>
+          <label>Daily reminder<textarea id="settingQuote" rows="2" maxlength="180" placeholder="Write a short note..."></textarea></label>
+        </section>
+        <section class="settings-section"><div class="settings-section-title"><span>04</span><div><strong>VISUAL THEME</strong><small>Choose the system accent</small></div></div>
+          <div class="theme-options"><label><input type="radio" name="theme" value="rose"><span class="theme-swatch theme-rose"></span>Retro Rose</label><label><input type="radio" name="theme" value="mint"><span class="theme-swatch theme-mint"></span>Terminal Mint</label><label><input type="radio" name="theme" value="lavender"><span class="theme-swatch theme-lavender"></span>Pixel Lavender</label></div>
+        </section>
+        <section class="settings-section"><div class="settings-section-title"><span>05</span><div><strong>ACCESSIBILITY</strong><small>Comfort and motion preferences</small></div></div>
+          <label class="settings-checkbox"><input type="checkbox" id="settingReduceMotion"> Reduce non-essential animations</label>
+          <p class="settings-note">This reduces visual effects and speeds up the birthday sequence. Your device-level reduced-motion preference is also respected.</p>
+        </section>
+        <div class="settings-actions"><button class="pixel-button" type="submit">SAVE SETTINGS ↗</button><button class="pixel-button pixel-button-light" type="button" id="resetSettings">RESET DEFAULTS</button></div>
+        <section class="settings-section transfer-section"><div class="settings-section-title"><span>06</span><div><strong>CONTENT TRANSFER</strong><small>Move your settings, letter and photo archive to another device</small></div></div>
+          <p class="transfer-copy">Create a portable backup file, then send it to the other device. On that device, open this website and import the same file. Photos are included in the backup.</p>
+          <div class="settings-actions"><button class="pixel-button" type="button" id="exportBackup">EXPORT CONTENT PACK ↓</button><label class="pixel-button pixel-button-light import-label">IMPORT CONTENT PACK ↑<input id="importBackup" type="file" accept="application/json,.json"></label><button class="pixel-button pixel-button-light" type="button" id="installApp" hidden>INSTALL AS APP ↗</button></div>
+          <p class="transfer-feedback" id="transferFeedback" aria-live="polite">BACKUP FORMAT: JSON · PHOTOS: INCLUDED · STORAGE: LOCAL</p>
+          <div class="storage-manager"><div><strong>LOCAL STORAGE HEALTH</strong><p id="storageStatus" role="status">Checking browser storage…</p></div><button class="pixel-button pixel-button-light" id="persistStorage" type="button">PROTECT LOCAL DATA</button></div>
+          <p class="settings-note">Import replaces the current local profile, saved note, game unlock and photo archive. Keep a backup before importing. A content pack contains the personal information and images you selected; share it only with its intended recipient.</p>
+        </section>
+        <p class="settings-note" id="settingsFeedback" aria-live="polite">Changes are stored in this browser only. They do not upload to a server.</p>
+      </form>
+    </div>
+  </template>
+
+  <template id="memory-detail-template">
+    <div class="memory-detail"><div class="detail-art">✧</div><p class="eyebrow">ARCHIVE FILE</p><h3></h3><p></p><button class="pixel-button detail-close">CLOSE FILE</button></div>
+  </template>
+</body>
+</html>
