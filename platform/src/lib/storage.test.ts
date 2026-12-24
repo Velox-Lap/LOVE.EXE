@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { storage } from './storage';
-import type { MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
+import type { AchievementRecord, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
 
 Reflect.set(globalThis, 'window', globalThis);
 
@@ -49,6 +49,12 @@ describe('IndexedDB persistence', () => {
     await storage.deleteVirtualFile('f1');
     expect(await storage.listAssets()).toEqual([]);
     expect(await storage.listVirtualFiles()).toEqual([]);
+  });
+
+  it('keeps earned achievements after activity records change', async () => {
+    const record: AchievementRecord = { id: 'p1:first-memory', profileId: 'p1', achievementId: 'first-memory', unlockedAt: new Date().toISOString() };
+    await storage.saveAchievement(record);
+    expect(await storage.listAchievements()).toEqual([record]);
   });
 
   it('persists world progress per player', async () => {
