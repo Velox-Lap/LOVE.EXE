@@ -9,7 +9,7 @@ Scope: static source validation and CI preparation. Browser-level acceptance rem
 - Editable content is rendered with DOM nodes and `textContent`, never with HTML injection.
 - Text lengths and item counts are bounded: 40 timeline chapters, 30 memory cards.
 - Content Pack v3 includes the story model and keeps v1/v2 imports compatible.
-- The SVG icon referenced by the HTML and PWA manifest is supplied.
+- The manifest includes 192×192 and 512×512 PNG icons plus an SVG icon; the automated validator checks PNG signatures and dimensions.
 - Service Worker app-shell precache includes Creator Studio CSS and all local icon files.
 - GitHub Actions runs repository validation and JavaScript syntax checks.
 
@@ -20,7 +20,7 @@ npm test
 npm run check:js
 ```
 
-The validation script checks HTML ID uniqueness, local HTML resources, manifest icons, all Service Worker app-shell paths, and required Creator Studio markers.
+The validation script checks HTML ID uniqueness, local HTML resources, manifest icon paths, actual PNG signatures and dimensions, all Service Worker app-shell paths, and required Creator Studio markers.
 
 ## Manual browser acceptance checklist
 

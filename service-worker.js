@@ -11,7 +11,9 @@ const APP_SHELL = [
   './app.js',
   './birthday-protocol.js',
   './manifest.webmanifest',
-  './assets/icon.svg'
+  './assets/icon.svg',
+  './assets/icon-192.png',
+  './assets/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {

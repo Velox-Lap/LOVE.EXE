@@ -24,9 +24,37 @@ if (missing.length) fail(`Missing local HTML assets: ${missing.join(', ')}`);
 else pass('All local HTML resource references exist');
 
 const manifest = JSON.parse(read('manifest.webmanifest'));
-const missingIcons = (manifest.icons || []).filter((icon) => !fs.existsSync(path.join(root, icon.src)));
+const manifestIcons = manifest.icons || [];
+const missingIcons = manifestIcons.filter((icon) => !fs.existsSync(path.join(root, icon.src)));
 if (missingIcons.length) fail(`Missing manifest icons: ${missingIcons.map((icon) => icon.src).join(', ')}`);
-else pass(`Manifest icons exist (${(manifest.icons || []).length})`);
+else pass(`Manifest icons exist (${manifestIcons.length})`);
+
+for (const requirement of [
+  { size: '192x192', width: 192 },
+  { size: '512x512', width: 512 }
+]) {
+  const icon = manifestIcons.find((entry) => entry.type === 'image/png' && entry.sizes === requirement.size);
+  if (!icon) {
+    fail(`Manifest must include a PNG icon sized ${requirement.size}`);
+    continue;
+  }
+  const iconPath = path.join(root, icon.src);
+  if (!fs.existsSync(iconPath)) continue;
+  try {
+    const png = fs.readFileSync(iconPath);
+    const signature = png.subarray(0, 8).toString('hex');
+    if (signature !== '89504e470d0a1a0a') throw new Error('Invalid PNG signature');
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    if (width !== requirement.width || height !== requirement.width) {
+      fail(`Icon ${icon.src} declares ${requirement.size}, but image is ${width}x${height}`);
+    } else pass(`PNG icon dimensions verified: ${icon.src} (${width}x${height})`);
+  } catch (error) {
+    fail(`Could not validate PNG icon ${icon.src}: ${error.message}`);
+  }
+}
+const svgIcon = manifestIcons.find((entry) => entry.type === 'image/svg+xml');
+if (svgIcon && fs.existsSync(path.join(root, svgIcon.src))) pass('SVG manifest icon exists');
 
 const sw = read('service-worker.js');
 const shellBlock = sw.match(/const APP_SHELL = \[([\s\S]*?)\];/);

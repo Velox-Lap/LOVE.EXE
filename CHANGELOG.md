@@ -5,7 +5,7 @@
 - Added safe text-only rendering with bounded field lengths and item counts.
 - Added story content to Content Pack v3 while retaining support for legacy v1/v2 imports.
 - Added Creator Studio launchers to the desktop, Start menu, Quick Launch and Terminal.
-- Added the missing PWA SVG icon asset and included the Creator Studio stylesheet in the Service Worker app shell.
+- Added 192px/512px PWA PNG fallbacks plus an SVG app icon; verified the declared raster dimensions and included all icons and Creator Studio CSS in the Service Worker app shell.
 - Added repository validation and GitHub Actions CI.
 
 ## 5.0 — Quality & Accessibility Release

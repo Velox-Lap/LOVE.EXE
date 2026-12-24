@@ -55,7 +55,7 @@ Use **System Settings** for profile names, welcome copy, birthday date, headline
 
 ## PWA and offline behavior
 
-Serve the site from localhost or HTTPS. The Service Worker uses network-first for page navigation and stale-while-revalidate for same-origin app-shell assets. The app shell is precached on the first successful online installation. If you publish a new release, bump `CACHE_NAME` in `service-worker.js`.
+Serve the site from localhost or HTTPS. The manifest includes 192×192 and 512×512 PNG icons plus an SVG icon. The Service Worker uses network-first for page navigation and stale-while-revalidate for same-origin app-shell assets. The app shell is precached on the first successful online installation. If you publish a new release, bump `CACHE_NAME` in `service-worker.js`.
 
 ## Automated validation
 
@@ -79,7 +79,7 @@ The repository GitHub Actions workflow runs both checks on pushes and pull reque
 - `birthday-protocol.js` — boot sequence, puzzle, sound and reveal
 - `service-worker.js` — app-shell caching and offline behavior
 - `manifest.webmanifest` — installable PWA metadata
-- `assets/` — SVG app icon
+- `assets/` — 192px and 512px PNG fallbacks plus the SVG app icon
 - `scripts/validate.mjs` — repository integrity checks
 - `TEST-REPORT.md` — automated and manual acceptance checks
 
