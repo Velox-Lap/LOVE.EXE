@@ -33,11 +33,12 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - Local media gallery for image and audio files, capped at 50 files per profile and 15 MB per file.
 - Local Music Player for uploaded audio files.
 - Synthetic Network Monitor and Security Center with explicit privacy boundaries.
+- Local Music Player for uploaded audio files.
 - Chronological memory timeline combining written memories and local media.
 - Virtual File Manager with per-player TXT/JSON create, edit, save and delete operations in an isolated IndexedDB filesystem.
 - Code Studio text editor for JS/TS/Python/HTML/CSS/JSON files (editing only; no code execution).
 - Read-only local Database Explorer, simulated System Monitor, arithmetic Calculator and synthetic Network Monitor.
-- Progression achievements that unlock from saved activity without streak penalties.
+- Progression achievements that unlock from saved activity without streak penalties and persist per player even if the source activity is later removed.
 - Playable Signal Sequence logic challenge and a synthetic cybersecurity log-analysis challenge.
 - Persistent top-down Pixel World prototype with keyboard and touch controls, three collectible fragments, NPC interaction and per-player local save state.
 - App-scoped terminal interface; no OS shell, device filesystem access or real third-party network scanning.
