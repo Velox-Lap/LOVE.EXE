@@ -68,7 +68,7 @@ export default function App() {
               ...mergedMemories.map((item) => storage.saveMemory(item))
             ]);
             await Promise.all(mergedProfiles.map((item) => syncProfile(item, ownerId)));
-            await Promise.all(mergedMemories.map((item) => syncMemory(item, ownerId, mergedProfiles[0]?.id ?? item.id)));
+            await Promise.all(mergedMemories.map((item) => syncMemory(item, ownerId, item.profileId ?? mergedProfiles[0]?.id ?? item.id)));
           }
         } catch {
           if (mounted) setCloudStatus('offline');
@@ -129,6 +129,7 @@ export default function App() {
       body: memoryBody.trim().slice(0, 1800),
       category: 'Journal',
       visibility: memoryVisibility,
+      profileId: activeProfile.id,
       createdAt: new Date().toISOString()
     };
     await storage.saveMemory(memory);
