@@ -1,44 +1,44 @@
-# LOVE.EXE 6.0 — Verification Report
+# LOVE.EXE 6.0.1 — Verification Report
 
 Date: 24 December 2026
-Scope: static source validation and CI preparation. Browser-level acceptance remains a separate manual step.
+Scope: static repository validation, JavaScript syntax checks, and automated Chromium browser acceptance tests. Device-specific PWA checks remain manual.
 
-## Version 6 changes
+## Release patch
 
-- Creator Studio edits Timeline chapters, Memory Archive story cards and the main letter.
-- Editable content is rendered with DOM nodes and `textContent`, never with HTML injection.
-- Text lengths and item counts are bounded: 40 timeline chapters, 30 memory cards.
-- Content Pack v3 includes the story model and keeps v1/v2 imports compatible.
-- The manifest includes 192×192 and 512×512 PNG icons plus an SVG icon; the automated validator checks PNG signatures and dimensions.
-- Service Worker app-shell precache includes Creator Studio CSS and all local icon files.
-- GitHub Actions runs repository validation and JavaScript syntax checks.
+- Corrected stale V5.0 / BUILD 05 labels so visible release metadata matches V6.
+- Bumped the package and Content Pack export version to 6.0.1.
+- Bumped the Service Worker cache to `love-exe-shell-v6-0-1` so existing clients receive a new app shell.
+- Added Playwright Test 1.66.1 as a pinned development dependency.
+- Added a local static test server and Chromium acceptance tests.
 
 ## Automated checks
 
-<badge>CI PASSED</badge>
-
-GitHub Actions run **51510205785** passed on commit `1ef54c01f1528a855f2ed1efc955fb46792339e30083b09177070ee8d1d491ae` on 24 December 2026. It successfully downloaded the source archive, ran `npm test`, and ran `npm run check:js`.
+Run locally:
 
 ```bash
+npm install
+npx playwright install chromium
 npm test
 npm run check:js
+npm run test:e2e
 ```
 
-The validation script checks HTML ID uniqueness, local HTML resources, manifest icon paths, actual PNG signatures and dimensions, all Service Worker app-shell paths, and required Creator Studio markers.
+GitHub Actions executes all of these checks on pushes and pull requests. The static validator checks unique HTML IDs, local references, manifest assets, PNG signatures and dimensions, Service Worker app-shell files, feature markers, release metadata, and cache-version consistency.
 
-## Manual browser acceptance checklist
+## Browser acceptance coverage
 
-- [ ] Complete the Birthday Protocol from POWER ON to Desktop.
-- [ ] Add, edit, delete and reorder Timeline chapters.
-- [ ] Add, edit, delete and reorder Memory Cards; verify Memory Archive updates.
-- [ ] Edit the main letter; verify Letters for You updates.
-- [ ] Export Content Pack v3 and import it into another browser profile.
-- [ ] Import a legacy v1/v2 pack and verify the starter story remains available.
-- [ ] Cancel an import and verify existing data is unchanged.
-- [ ] Upload a supported photo and confirm it remains after re-opening the app.
-- [ ] Test Quick Launch with Ctrl/Cmd+K and keyboard navigation.
-- [ ] Switch Creator Studio tabs using mouse, Left/Right arrows, Home and End keys.
-- [ ] Test PWA installation and offline reopening on the target device.
+- Birthday Protocol: POWER ON, diagnostics, visual-only handshake, all three puzzle fragments, birthday reveal, and desktop entry.
+- Creator Studio: add, edit, delete and reorder a Timeline entry; verify untrusted markup is rendered as text.
+- Creator Studio: Memory Card creation, keyboard tab navigation, Main Letter save, and persistence after reload.
+- PWA: manifest response, Service Worker activation, and precached Creator Studio stylesheet.
+
+## Remaining manual checks
+
+- [ ] Test the exact recipient device and browser.
+- [ ] Verify PWA installation affordance on the target platform.
+- [ ] Reopen once offline after a successful online visit.
+- [ ] Test image upload, full photo archive export/import, and legacy v1/v2 package compatibility across two browser profiles.
+- [ ] Test iOS Safari and Android Chrome behavior, including audio permissions and viewport layout.
 
 ## Limitations
 
@@ -46,4 +46,4 @@ The validation script checks HTML ID uniqueness, local HTML resources, manifest 
 - Browser storage is local to one browser profile and is not encrypted.
 - The puzzle is a client-side game, not authentication.
 - The remote connection is visual-only.
-- Device-by-device browser interaction testing must be completed before sharing publicly.
+- Passing Chromium automation does not replace testing on the final physical device.
