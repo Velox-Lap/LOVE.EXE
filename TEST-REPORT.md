@@ -17,7 +17,7 @@ Scope: static source validation and CI preparation. Browser-level acceptance rem
 
 <badge>CI PASSED</badge>
 
-GitHub Actions run **51509978085** passed on commit `db3be808a7c22e69f43151b0562b3d09089a0f5f81dfef4ddcf11173130e409c` on 24 December 2026. It successfully downloaded the source archive, ran `npm test`, and ran `npm run check:js`. The immediately preceding pull-request run **51509727995** also passed.
+GitHub Actions run **51510205785** passed on commit `1ef54c01f1528a855f2ed1efc955fb46792339e30083b09177070ee8d1d491ae` on 24 December 2026. It successfully downloaded the source archive, ran `npm test`, and ran `npm run check:js`.
 
 ```bash
 npm test
