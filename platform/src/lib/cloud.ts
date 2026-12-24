@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { MemoryRecord, PlayerProfile, QuestionAnswer } from '../types';
+import type { CoupleMessage, MemoryRecord, PlayerProfile, QuestionAnswer } from '../types';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -107,4 +107,44 @@ export async function rotateCoupleInvite(inviteCode: string): Promise<string> {
   const { data, error } = await supabase.rpc('rotate_couple_invite', { p_invite_code: inviteCode });
   if (error) throw error;
   return data as string;
+}
+
+export async function loadCoupleMessages(coupleId: string): Promise<CoupleMessage[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('couple_messages')
+    .select('id,couple_id,sender_id,content,created_at')
+    .eq('couple_id', coupleId)
+    .order('created_at', { ascending: true })
+    .limit(100);
+  if (error) throw error;
+  return (data ?? []).map((row) => ({ id: row.id, coupleId: row.couple_id, senderId: row.sender_id, content: row.content, createdAt: row.created_at }));
+}
+
+export async function sendCoupleMessage(coupleId: string, senderId: string, content: string): Promise<CoupleMessage> {
+  if (!supabase) throw new Error('Cloud messaging is unavailable.');
+  const safeContent = content.trim();
+  if (!safeContent || safeContent.length > 2000) throw new Error('Messages must contain 1–2000 characters.');
+  const { data, error } = await supabase.from('couple_messages')
+    .insert({ couple_id: coupleId, sender_id: senderId, content: safeContent })
+    .select('id,couple_id,sender_id,content,created_at')
+    .single();
+  if (error) throw error;
+  return { id: data.id, coupleId: data.couple_id, senderId: data.sender_id, content: data.content, createdAt: data.created_at };
+}
+
+export async function deleteCoupleMessage(messageId: string): Promise<void> {
+  if (!supabase) throw new Error('Cloud messaging is unavailable.');
+  const { error } = await supabase.from('couple_messages').delete().eq('id', messageId);
+  if (error) throw error;
+}
+
+export function subscribeCoupleMessages(coupleId: string, onMessage: (message: CoupleMessage) => void): () => void {
+  if (!supabase) return () => undefined;
+  const channel = supabase.channel('couple-messages-' + coupleId)
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'couple_messages', filter: 'couple_id=eq.' + coupleId }, (payload) => {
+      const row = payload.new as { id: string; couple_id: string; sender_id: string; content: string; created_at: string };
+      onMessage({ id: row.id, coupleId: row.couple_id, senderId: row.sender_id, content: row.content, createdAt: row.created_at });
+    })
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
 }
