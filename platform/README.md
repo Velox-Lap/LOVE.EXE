@@ -1,8 +1,8 @@
 # LOVE.EXE Platform Workspace
 
-This is the new platform application, isolated from the stable root-level 6.0.1 birthday experience.
+The new application lives in `platform/` and is developed independently from the stable root-level 6.0.1 birthday experience.
 
-## Local development
+## Development
 
 ```bash
 cd platform
@@ -10,44 +10,52 @@ npm install
 npm run dev
 ```
 
-## Build
+## Verification
 
 ```bash
+npm test
 npm run build
 npm run preview
 ```
 
-## Current implementation
+The production build runs the Vitest suite, TypeScript project checks, and Vite bundling. CI additionally runs a high-severity npm audit gate.
 
-- Accountless guest onboarding with up to two local player profiles.
-- IndexedDB persistence for profiles, memories and per-player question answers.
-- Supabase anonymous authentication and cloud sync when enabled for the browser session.
-- Row Level Security on user-owned database records.
-- 200 categorized starter questions across ten categories (free-text response in this phase).
-- Private-by-default answers with explicit opt-in sharing labels.
-- Local two-player answer comparison that only displays answers both players marked shared.
-- Memory journal create/list/delete.
-- Daily question prompt.
-- Safe app-scoped terminal commands; no OS shell or device file access.
+## Implemented
+
+- Accountless guest onboarding with up to two local profiles per browser identity.
+- IndexedDB persistence for profiles, written memories, question answers and local media.
+- Supabase anonymous authentication and cloud sync when configured and enabled.
+- 200 categorized prompts across ten categories.
+- Free-text, single-choice, multi-choice, scale and ranking answer controls.
+- Private-by-default question answers and memories, with explicit shared visibility.
+- One-time, high-entropy invite tokens for two-account pairing; the database stores only token hashes.
+- Server-enforced RLS for paired-player shared reads; private records remain owner-only and shared records are read-only to the other account.
+- Local media gallery for image and audio files, capped at 50 files per profile and 15 MB per file.
+- Chronological memory timeline combining written memories and local media.
+- Progression achievements that unlock from saved activity without streak penalties.
+- Playable Signal Sequence logic challenge and a synthetic cybersecurity log-analysis challenge.
+- App-scoped terminal interface; no OS shell, device filesystem access or real third-party network scanning.
 - Responsive dark sci-fi interface.
 
-## Important privacy and recovery limits
+## Data and privacy boundaries
 
-- Guest profiles on one browser are local player profiles under that browser's anonymous Supabase identity. They are not separate authenticated people.
-- A separate device receives a different anonymous identity. Cross-device pairing, secure shared access and account recovery are not implemented yet.
-- Marking an answer as shared does not currently grant access to another account. It is only an opt-in state for local comparison until pairing is implemented.
-- Anonymous cloud sessions may be lost if browser storage is cleared. Do not store passwords, credentials, highly sensitive information or identifying private details.
-- The app does not access the device filesystem, OS processes or third-party networks.
+- A browser's anonymous Supabase identity is not the same as a verified person. Two local profiles on one browser share that identity.
+- Cross-device pairing connects two anonymous browser identities. It does not provide account recovery.
+- Clearing browser storage can permanently remove the anonymous session and local media. Recovery and device migration are not implemented.
+- Image and audio files in Media Gallery are stored locally in IndexedDB only. They are not uploaded to Supabase and are not shared across devices.
+- Text memories and question answers can sync to Supabase. Only records explicitly marked shared are readable by the paired account.
+- Paired player profile names are visible for identification. Private memories and private answers are not returned by the shared-read policies.
+- Do not store passwords, account credentials, highly sensitive information or identifying private details.
 
-## Planned follow-on work
+## Current verification scope
 
-Choice, ranking and scale question formats, secure invite-code pairing, server-enforced shared-memory access, export/import recovery, media gallery, 2D game runtime, co-op missions and optional AI services.
+Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation and synthetic lab answer validation. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, RLS visibility, media persistence and mobile layouts.
 
+## Not yet implemented
 
-## Two-account pairing
-
-The platform supports anonymous, no-sign-up pairing between two browser identities. One player creates a one-time invite; the other joins using the 32-character hexadecimal token. The server stores only a SHA-256 hash of the token and consumes it when the second account joins. A pending invite can be rotated if the original token is lost.
-
-Pairing does not make all data public. Memories and question answers remain private unless their owner explicitly marks them shared. Row Level Security grants a paired account read access only to shared records; updates and deletes remain owner-only. Player profile names are visible to the paired account so the two players can be identified in comparisons.
-
-Anonymous sessions are tied to browser storage. Clearing browser data can permanently lose access to that anonymous identity and its cloud records. Account recovery, unpairing, and transfer to a new device are not implemented. Do not use this as a vault for credentials or sensitive personal information.
+- Cloud media upload and cross-device media sharing.
+- Account recovery, unpairing, and identity transfer.
+- Realtime co-op world, chat and synchronized multiplayer.
+- Full 2D pixel RPG, world maps, NPC dialogue and quest runtime.
+- Real AI integrations or external notifications.
+- Export/import and backup tooling.
