@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
 import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite } from './lib/cloud';
-import type { AppId, MemoryRecord, PlayerProfile, QuestionAnswer } from './types';
+import type { AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 
 const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'overview', label: 'System Overview', icon: '◈', hint: 'Your digital world at a glance' },
   { id: 'memories', label: 'Memory Archive', icon: '▧', hint: 'Private notes and shared moments' },
+  { id: 'gallery', label: 'Media Gallery', icon: '▣', hint: 'Photos and audio kept on this device' },
+  { id: 'achievements', label: 'Achievements', icon: '✧', hint: 'Milestones and collectible progress' },
   { id: 'questions', label: 'Question Bank', icon: '⌕', hint: 'Discover each other, one prompt at a time' },
   { id: 'games', label: 'Arcade Lab', icon: '⌘', hint: 'Small games and technology challenges' },
   { id: 'terminal', label: 'Terminal', icon: '>_', hint: 'A safe, app-scoped command interface' },
@@ -29,6 +31,17 @@ const displayAnswer = (question: (typeof QUESTION_BANK)[number], value?: string)
   if (question.type === 'multi_choice' || question.type === 'ranking') return readArrayAnswer(value).join(question.type === 'ranking' ? ' → ' : ' · ');
   return value;
 };
+function AssetPreview({ asset }: { asset: MediaAsset }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    const url = URL.createObjectURL(asset.blob);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [asset.blob]);
+  if (!src) return <div className="asset-preview-loading">LOADING MEDIA…</div>;
+  return asset.mimeType.startsWith('image/') ? <img src={src} alt={asset.name} loading="lazy" /> : <audio src={src} controls preload="metadata" />;
+}
+
 const makeProfile = (displayName: string, avatar: string): PlayerProfile => ({
   id: makeId(), displayName, avatar, createdAt: new Date().toISOString()
 });
@@ -37,6 +50,7 @@ export default function App() {
   const [profiles, setProfiles] = useState<PlayerProfile[]>([]);
   const [activeProfile, setActiveProfile] = useState<PlayerProfile | null>(null);
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
+  const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
   const [questionCategory, setQuestionCategory] = useState<string>('All');
   const [selectedQuestionId, setSelectedQuestionId] = useState(QUESTION_BANK[0].id);
@@ -63,8 +77,8 @@ export default function App() {
     let mounted = true;
     async function initialize() {
       try {
-        const [localProfiles, localMemories, localAnswers, activeId] = await Promise.all([
-          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile()
+        const [localProfiles, localMemories, localAnswers, activeId, localAssets] = await Promise.all([
+          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile(), storage.listAssets()
         ]);
         let mergedProfiles = localProfiles;
         let mergedMemories = localMemories;
@@ -98,6 +112,7 @@ export default function App() {
         setProfiles(mergedProfiles);
         setMemories(mergedMemories.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
         setAnswers(mergedAnswers);
+        setAssets(localAssets);
         setActiveProfile(mergedProfiles.find((profile) => profile.id === activeId && !profile.ownerId) ?? mergedProfiles.find((profile) => !profile.ownerId) ?? null);
       } catch {
         if (mounted) setToast('Local database is unavailable. Use a modern browser with site storage enabled.');
@@ -115,6 +130,19 @@ export default function App() {
   const activeAnswer = answers.find((answer) => answer.profileId === activeProfile?.id && answer.questionId === selectedQuestion.id);
   const activeMemories = memories.filter((memory) => memory.profileId === activeProfile?.id);
   const sharedMemories = memories.filter((memory) => memory.visibility === 'shared' && memory.profileId !== activeProfile?.id && profiles.some((profile) => profile.id === memory.profileId && profile.ownerId && profile.ownerId !== cloudUserId));
+  const activeAssets = assets.filter((asset) => asset.profileId === activeProfile?.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  const activeAnswers = answers.filter((answer) => answer.profileId === activeProfile?.id);
+  const unlockedAchievements = [
+    { id: 'first-profile', title: 'First Boot', detail: 'Create your first player profile.', unlocked: profiles.some((profile) => !profile.ownerId || profile.ownerId === cloudUserId) },
+    { id: 'first-memory', title: 'Memory Fragment', detail: 'Save your first written memory.', unlocked: activeMemories.length >= 1 },
+    { id: 'five-memories', title: 'Archive Keeper', detail: 'Collect five written memories.', unlocked: activeMemories.length >= 5 },
+    { id: 'first-answer', title: 'Curious Mind', detail: 'Answer your first question.', unlocked: activeAnswers.length >= 1 },
+    { id: 'ten-answers', title: 'Signal Explorer', detail: 'Answer ten questions.', unlocked: activeAnswers.length >= 10 },
+    { id: 'twenty-five-answers', title: 'Deep Connection', detail: 'Answer twenty-five questions.', unlocked: activeAnswers.length >= 25 },
+    { id: 'first-photo', title: 'Visual Archive', detail: 'Add your first photo or audio file.', unlocked: activeAssets.length >= 1 },
+    { id: 'five-media', title: 'Curator', detail: 'Collect five media files.', unlocked: activeAssets.length >= 5 },
+    { id: 'paired', title: 'Two Signals', detail: 'Connect a second player account.', unlocked: pairStatus?.status === 'active' }
+  ];
   useEffect(() => {
     if (!visibleQuestions.some((question) => question.id === selectedQuestionId) && visibleQuestions[0]) setSelectedQuestionId(visibleQuestions[0].id);
   }, [visibleQuestions, selectedQuestionId]);
@@ -198,6 +226,41 @@ export default function App() {
     await storage.setActiveProfile(profile.id);
     setActiveProfile(profile);
     setActiveApp('overview');
+  }
+
+  async function addMedia(event: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = '';
+    if (!activeProfile || files.length === 0) return;
+    const allowed = files.filter((file) => file.type.startsWith('image/') || file.type.startsWith('audio/'));
+    const rejected = files.length - allowed.length;
+    const oversized = allowed.filter((file) => file.size > 15 * 1024 * 1024);
+    const accepted = allowed.filter((file) => file.size <= 15 * 1024 * 1024).slice(0, Math.max(0, 50 - activeAssets.length));
+    if (accepted.length === 0) {
+      showToast(rejected || oversized.length ? 'Choose image or audio files up to 15 MB each.' : 'Gallery limit reached (50 files per profile).');
+      return;
+    }
+    try {
+      const created = accepted.map((file) => ({
+        id: makeId(), profileId: activeProfile.id, name: file.name.slice(0, 120),
+        mimeType: file.type, size: file.size, createdAt: new Date().toISOString(), blob: file
+      }));
+      await Promise.all(created.map((asset) => storage.saveAsset(asset)));
+      setAssets((current) => [...created, ...current]);
+      showToast(accepted.length + ' media file(s) saved locally.');
+    } catch {
+      showToast('Could not save media. Check available browser storage.');
+    }
+  }
+
+  async function deleteMedia(id: string) {
+    try {
+      await storage.deleteAsset(id);
+      setAssets((current) => current.filter((asset) => asset.id !== id));
+      showToast('Media removed from this device.');
+    } catch {
+      showToast('Could not remove this media file.');
+    }
   }
 
   async function saveMemory(event: React.FormEvent) {
@@ -345,6 +408,12 @@ export default function App() {
           <div className="memory-feed"><div className="panel-heading">ARCHIVE INDEX <span>{activeMemories.length} RECORDS</span></div>{activeMemories.length === 0 ? <div className="empty-state"><span>▧</span><strong>NO MEMORIES INDEXED</strong><p>Create the first record using the panel.</p></div> : activeMemories.map((memory) => <article className="memory-card" key={memory.id}><div className="memory-meta"><span>{memory.category.toUpperCase()}</span><span>{new Date(memory.createdAt).toLocaleDateString()}</span></div><h3>{memory.title}</h3><p>{memory.body}</p><div className="memory-actions"><span>{memory.visibility.toUpperCase()}</span><button onClick={() => void removeMemory(memory.id)}>DELETE</button></div></article>)}</div>{sharedMemories.length > 0 && <div className="shared-memory-feed"><div className="panel-heading">SHARED FROM PAIRED PLAYER <span>{sharedMemories.length} RECORDS</span></div>{sharedMemories.map((memory) => <article className="memory-card shared-memory-card" key={memory.id}><div className="memory-meta"><span>{profiles.find((profile) => profile.id === memory.profileId)?.displayName.toUpperCase() ?? 'PAIRED PLAYER'}</span><span>{new Date(memory.createdAt).toLocaleDateString()}</span></div><h3>{memory.title}</h3><p>{memory.body}</p><div className="memory-actions"><span>READ ONLY</span></div></article>)}</div>}
         </section>}
 
+        {activeApp === 'gallery' && <section className="gallery-page">
+          <div className="gallery-toolbar"><div><div className="eyebrow">LOCAL MEDIA VAULT / {activeAssets.length} ITEMS</div><h2>Moments in frames.</h2><p>Images and audio are stored in this browser's IndexedDB. They are not uploaded to the cloud or shared across devices.</p></div><label className="primary-button upload-media-button">＋ ADD MEDIA<input type="file" accept="image/*,audio/*" multiple onChange={addMedia} /></label></div>
+          <div className="gallery-grid">{activeAssets.length === 0 ? <div className="empty-state gallery-empty"><span>▣</span><strong>NO MEDIA ARCHIVED</strong><p>Add photos or audio recordings to begin your local gallery.</p></div> : activeAssets.map((asset) => <article className="gallery-card" key={asset.id}><div className="gallery-preview"><AssetPreview asset={asset} /></div><div className="gallery-card-meta"><strong title={asset.name}>{asset.name}</strong><span>{asset.mimeType.startsWith('image/') ? 'IMAGE' : 'AUDIO'} · {(asset.size / 1024 / 1024).toFixed(2)} MB</span><small>{new Date(asset.createdAt).toLocaleString()}</small><button onClick={() => void deleteMedia(asset.id)}>DELETE</button></div></article>)}</div>
+          <p className="privacy-note">Storage limit: 50 files per player, 15 MB per file. Browser storage may be cleared by device settings; export and cloud backup are not yet available for media.</p>
+        </section>}
+        {activeApp === 'achievements' && <section className="achievement-page"><div className="gallery-toolbar"><div><div className="eyebrow">PLAYER PROGRESSION / COLLECTION</div><h2>Every step leaves a trace.</h2><p>Milestones unlock automatically from your saved progress. No streak penalties or expiring rewards.</p></div><div className="achievement-counter"><strong>{unlockedAchievements.filter((item) => item.unlocked).length}</strong><span>/ {unlockedAchievements.length} UNLOCKED</span></div></div><div className="achievement-grid">{unlockedAchievements.map((item, index) => <article className={'achievement-card ' + (item.unlocked ? 'unlocked' : 'locked')} key={item.id}><div className="achievement-glyph">{item.unlocked ? '✦' : '◇'}</div><div className="eyebrow">COLLECTIBLE / {String(index + 1).padStart(2, '0')}</div><h3>{item.title}</h3><p>{item.detail}</p><span>{item.unlocked ? 'UNLOCKED' : 'LOCKED'}</span></article>)}</div></section>}
         {activeApp === 'questions' && <section className="question-system">
           <div className="question-toolbar"><div><div className="eyebrow">QUESTION DATABASE / {QUESTION_BANK.length} PROMPTS</div><h2>Discover each other.</h2><p>Answer as the active player. Answers are separated by player account. Shared answers are visible to the paired account; private answers remain hidden.</p></div><div className="question-progress"><strong>{answers.filter((item) => item.profileId === activeProfile?.id).length}</strong><span>ANSWERED BY {activeProfile?.displayName.toUpperCase()}</span></div></div>
           <div className="category-strip"><button className={questionCategory === 'All' ? 'selected' : ''} onClick={() => setQuestionCategory('All')}>ALL</button>{QUESTION_CATEGORIES.map((category) => <button key={category} className={questionCategory === category ? 'selected' : ''} onClick={() => setQuestionCategory(category)}>{category.toUpperCase()}</button>)}</div>
