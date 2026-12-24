@@ -23,6 +23,12 @@ const DAILY_QUESTIONS = [
 ];
 
 const makeId = () => crypto.randomUUID();
+const readArrayAnswer = (value: string): string[] => { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []; } catch { return []; } };
+const displayAnswer = (question: (typeof QUESTION_BANK)[number], value?: string) => {
+  if (!value) return '';
+  if (question.type === 'multi_choice' || question.type === 'ranking') return readArrayAnswer(value).join(question.type === 'ranking' ? ' → ' : ' · ');
+  return value;
+};
 const makeProfile = (displayName: string, avatar: string): PlayerProfile => ({
   id: makeId(), displayName, avatar, createdAt: new Date().toISOString()
 });
@@ -110,7 +116,7 @@ export default function App() {
   }, [visibleQuestions, selectedQuestionId]);
 
   useEffect(() => {
-    setAnswerDraft(activeAnswer?.answer ?? '');
+    setAnswerDraft(activeAnswer?.answer ?? (selectedQuestion.type === 'ranking' ? JSON.stringify(selectedQuestion.options ?? []) : selectedQuestion.type === 'multi_choice' ? '[]' : ''));
     setAnswerVisibility(activeAnswer?.visibility ?? 'private');
   }, [activeAnswer?.id, activeProfile?.id, selectedQuestion.id]);
 
@@ -171,7 +177,7 @@ export default function App() {
 
   async function saveQuestionAnswer(event: FormEvent) {
     event.preventDefault();
-    if (!activeProfile || !selectedQuestion || !answerDraft.trim()) return;
+    if (!activeProfile || !selectedQuestion || !answerDraft.trim() || (selectedQuestion.type === 'multi_choice' && readArrayAnswer(answerDraft).length === 0)) return;
     const answer: QuestionAnswer = {
       id: activeProfile.id + ':' + selectedQuestion.id,
       profileId: activeProfile.id,
@@ -297,9 +303,15 @@ export default function App() {
           <div className="question-workspace">
             <aside className="question-index"><div className="panel-heading">PROMPT INDEX <span>{visibleQuestions.length} ITEMS</span></div>{visibleQuestions.map((question) => <button key={question.id} className={'question-index-item ' + (selectedQuestion.id === question.id ? 'selected' : '')} onClick={() => setSelectedQuestionId(question.id)}><span>{question.category}</span><strong>{question.prompt}</strong>{answers.some((item) => item.profileId === activeProfile?.id && item.questionId === question.id) && <i>✓</i>}</button>)}</aside>
             <div className="question-detail">
-              <article className="question-feature"><div className="hero-kicker">{selectedQuestion.category.toUpperCase()} / {selectedQuestion.id.toUpperCase()}</div><h2>{selectedQuestion.prompt}</h2><p>There is no correct answer. Write as much or as little as you want.</p></article>
-              <form className="editor-panel answer-editor" onSubmit={saveQuestionAnswer}><div className="panel-heading">PLAYER RESPONSE <span>{activeProfile?.displayName.toUpperCase()}</span></div><textarea value={answerDraft} onChange={(event) => setAnswerDraft(event.target.value)} rows={5} maxLength={1200} placeholder="Your answer..." required /><label htmlFor="answer-visibility">WHO CAN SEE THIS ANSWER?</label><select id="answer-visibility" value={answerVisibility} onChange={(event) => setAnswerVisibility(event.target.value as 'private' | 'shared')}><option value="private">Private — hidden from comparison</option><option value="shared">Shared — eligible for comparison</option></select><button className="primary-button" type="submit">SAVE ANSWER ↗</button></form>
-              <article className="comparison-panel"><div className="panel-heading">TWO-PLAYER COMPARISON <span>OPT-IN ONLY</span></div>{profiles.length < 2 ? <p>Create the second local player profile to compare answers.</p> : profiles.map((profile) => { const response = answers.find((item) => item.profileId === profile.id && item.questionId === selectedQuestion.id); return <div className="comparison-row" key={profile.id}><strong>{profile.avatar} {profile.displayName}</strong><p>{response?.visibility === 'shared' ? response.answer : response ? 'Private answer — hidden from comparison.' : 'Not answered yet.'}</p></div>; })}<p className="privacy-note">Answers marked private are never displayed here. Shared answers are shown only after each player chooses to share.</p></article>
+              <article className="question-feature"><div className="hero-kicker">{selectedQuestion.category.toUpperCase()} / {selectedQuestion.id.toUpperCase()} · {selectedQuestion.type.replace('_',' ').toUpperCase()}</div><h2>{selectedQuestion.prompt}</h2><p>{selectedQuestion.type === 'text' ? 'There is no correct answer. Write as much or as little as you want.' : 'Choose the response that best represents your preference. You can update it at any time.'}</p></article>
+              <form className="editor-panel answer-editor" onSubmit={saveQuestionAnswer}><div className="panel-heading">PLAYER RESPONSE <span>{activeProfile?.displayName.toUpperCase()}</span></div>
+                {selectedQuestion.type === 'text' && <textarea value={answerDraft} onChange={(event) => setAnswerDraft(event.target.value)} rows={5} maxLength={1200} placeholder="Your answer..." required />}
+                {selectedQuestion.type === 'single_choice' && <div className="choice-list">{(selectedQuestion.options ?? []).map((option) => <label className="choice-option" key={option}><input type="radio" name="question-choice" value={option} checked={answerDraft === option} onChange={() => setAnswerDraft(option)} />{option}</label>)}</div>}
+                {selectedQuestion.type === 'multi_choice' && <div className="choice-list">{(selectedQuestion.options ?? []).map((option) => { const chosen = readArrayAnswer(answerDraft); return <label className="choice-option" key={option}><input type="checkbox" checked={chosen.includes(option)} onChange={(event) => setAnswerDraft(JSON.stringify(event.target.checked ? [...chosen, option] : chosen.filter((item) => item !== option)))} />{option}</label>; })}</div>}
+                {selectedQuestion.type === 'scale' && <div className="scale-answer"><input type="range" min={selectedQuestion.min ?? 1} max={selectedQuestion.max ?? 5} value={Number(answerDraft) || 3} onChange={(event) => setAnswerDraft(event.target.value)} /><div><span>NOT MUCH</span><strong>{Number(answerDraft) || 3} / {selectedQuestion.max ?? 5}</strong><span>A LOT</span></div></div>}
+                {selectedQuestion.type === 'ranking' && <div className="ranking-list">{readArrayAnswer(answerDraft).map((option, index, list) => <div className="ranking-option" key={option}><strong>{index + 1}. {option}</strong><div><button type="button" disabled={index === 0} onClick={() => setAnswerDraft(JSON.stringify(list.map((item, i) => i === index ? list[index - 1] : i === index - 1 ? list[index] : item)))}>UP</button><button type="button" disabled={index === list.length - 1} onClick={() => setAnswerDraft(JSON.stringify(list.map((item, i) => i === index ? list[index + 1] : i === index + 1 ? list[index] : item)))}>DOWN</button></div></div>)}</div>}
+                <label htmlFor="answer-visibility">WHO CAN SEE THIS ANSWER?</label><select id="answer-visibility" value={answerVisibility} onChange={(event) => setAnswerVisibility(event.target.value as 'private' | 'shared')}><option value="private">Private — hidden from comparison</option><option value="shared">Shared — eligible for comparison</option></select><button className="primary-button" type="submit">SAVE ANSWER ↗</button></form>
+              <article className="comparison-panel"><div className="panel-heading">TWO-PLAYER COMPARISON <span>OPT-IN ONLY</span></div>{profiles.length < 2 ? <p>Create the second local player profile to compare answers.</p> : profiles.map((profile) => { const response = answers.find((item) => item.profileId === profile.id && item.questionId === selectedQuestion.id); return <div className="comparison-row" key={profile.id}><strong>{profile.avatar} {profile.displayName}</strong><p>{response?.visibility === 'shared' ? displayAnswer(selectedQuestion, response.answer) : response ? 'Private answer — hidden from comparison.' : 'Not answered yet.'}</p></div>; })}<p className="privacy-note">Answers marked private are never displayed here. Shared answers are shown only after each player chooses to share.</p></article>
             </div>
           </div>
         </section>}
