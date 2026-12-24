@@ -18,7 +18,7 @@ export type MemoryRecord = {
 
 export type MediaAsset = { id: string; profileId: string; name: string; mimeType: string; size: number; createdAt: string; blob: Blob };
 
-export type AppId = 'overview' | 'memories' | 'gallery' | 'achievements' | 'questions' | 'games' | 'terminal' | 'settings';
+export type AppId = 'overview' | 'memories' | 'gallery' | 'timeline' | 'achievements' | 'questions' | 'games' | 'terminal' | 'settings';
 export type QuestionAnswer = {
   id: string;
   profileId: string;
