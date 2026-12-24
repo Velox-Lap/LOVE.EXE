@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
-import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite } from './lib/cloud';
-import type { AchievementRecord, AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
+import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite, loadCoupleMessages, sendCoupleMessage, deleteCoupleMessage, subscribeCoupleMessages } from './lib/cloud';
+import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
 import { stepWorld } from './lib/worldLogic';
@@ -21,6 +21,7 @@ const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'calculator', label: 'Calculator', icon: '∑', hint: 'A compact arithmetic workstation' },
   { id: 'network', label: 'Network Monitor', icon: '⌁', hint: 'Inspect synthetic network events' },
   { id: 'security', label: 'Security Center', icon: '⬡', hint: 'Review privacy and platform safeguards' },
+  { id: 'chat', label: 'Private Messages', icon: '✉', hint: 'Send text messages to your paired player' },
   { id: 'achievements', label: 'Achievements', icon: '✧', hint: 'Milestones and collectible progress' },
   { id: 'questions', label: 'Question Bank', icon: '⌕', hint: 'Discover each other, one prompt at a time' },
   { id: 'games', label: 'Arcade Lab', icon: '⌘', hint: 'Small games and technology challenges' },
@@ -85,6 +86,9 @@ export default function App() {
   const [calcOperator, setCalcOperator] = useState('+');
   const [calcResult, setCalcResult] = useState('15');
   const [networkFilter, setNetworkFilter] = useState<'all' | 'info' | 'warning'>('all');
+  const [coupleMessages, setCoupleMessages] = useState<CoupleMessage[]>([]);
+  const [messageDraft, setMessageDraft] = useState('');
+  const [messageBusy, setMessageBusy] = useState(false);
   const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
   const [questionCategory, setQuestionCategory] = useState<string>('All');
   const [selectedQuestionId, setSelectedQuestionId] = useState(QUESTION_BANK[0].id);
@@ -256,6 +260,19 @@ export default function App() {
     setToast(message);
     window.setTimeout(() => setToast(''), 2800);
   };
+
+  useEffect(() => {
+    const coupleId = pairStatus?.status === 'active' ? pairStatus.coupleId : null;
+    if (!coupleId) { setCoupleMessages([]); return; }
+    let mounted = true;
+    const unsubscribe = subscribeCoupleMessages(coupleId, (message) => {
+      setCoupleMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message].sort((x, y) => x.createdAt.localeCompare(y.createdAt)));
+    });
+    void loadCoupleMessages(coupleId).then((loaded) => {
+      if (mounted) setCoupleMessages((current) => [...new Map([...loaded, ...current].map((item) => [item.id, item])).values()].sort((x, y) => x.createdAt.localeCompare(y.createdAt)));
+    }).catch(() => { if (mounted) showToast('Could not load private messages.'); });
+    return () => { mounted = false; unsubscribe(); };
+  }, [pairStatus?.coupleId, pairStatus?.status]);
 
   async function createInvite() {
     if (!cloudUserId || pairBusy) return;
@@ -447,6 +464,30 @@ export default function App() {
     else setLabSolved(false);
   }
 
+  async function sendMessage(event: FormEvent) {
+    event.preventDefault();
+    const content = messageDraft.trim();
+    if (!pairStatus || pairStatus.status !== 'active' || !cloudUserId || messageBusy || !content) return;
+    if (content.length > 2000) { showToast('Messages are limited to 2,000 characters.'); return; }
+    setMessageBusy(true);
+    try {
+      const message = await sendCoupleMessage(pairStatus.coupleId, cloudUserId, content);
+      setCoupleMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message].sort((x, y) => x.createdAt.localeCompare(y.createdAt)));
+      setMessageDraft('');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Message could not be sent.');
+    } finally { setMessageBusy(false); }
+  }
+
+  async function removeMessage(id: string) {
+    try {
+      await deleteCoupleMessage(id);
+      setCoupleMessages((current) => current.filter((message) => message.id !== id));
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Message could not be deleted.');
+    }
+  }
+
   async function addMedia(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = '';
@@ -633,6 +674,7 @@ export default function App() {
           <p className="privacy-note">Storage limit: 50 files per player, 15 MB per file. Browser storage may be cleared by device settings; export and cloud backup are not yet available for media.</p>
         </section>}
 {activeApp === 'network' && <section className="network-page"><div className="gallery-toolbar"><div><div className="eyebrow">NETWORK MONITOR / SYNTHETIC TELEMETRY</div><h2>Traffic observatory.</h2><p>Illustrative application events only. This page does not inspect your device network, scan external hosts or capture real packets.</p></div><div className="achievement-counter"><strong>{syntheticNetworkEvents.length}</strong><span>SAMPLE EVENTS</span></div></div><div className="network-toolbar"><div className="panel-heading">EVENT STREAM <span>SIMULATED DATA</span></div><select value={networkFilter} onChange={(event) => setNetworkFilter(event.target.value as 'all' | 'info' | 'warning')}><option value="all">ALL EVENTS</option><option value="info">INFO</option><option value="warning">WARNINGS</option></select></div><div className="network-event-list">{visibleNetworkEvents.map((event) => <article className="network-event" key={event.id}><div className={'network-severity ' + event.severity}>{event.severity === 'warning' ? '!' : '·'}</div><div className="network-event-main"><div><strong>{event.source}</strong><span>→</span><strong>{event.destination}</strong></div><p>{event.event}</p><small>{event.id} · {event.status}</small></div><time>{event.time}</time></article>)}</div><p className="privacy-note">The events above are fixed training examples. They are not a live feed from Supabase or the local network.</p></section>}
+        {activeApp === 'chat' && <section className="chat-page"><div className="gallery-toolbar"><div><div className="eyebrow">PRIVATE CHANNEL / TWO ACCOUNTS</div><h2>Between two signals.</h2><p>Text-only messages are visible to the two members of your active pair. Messages are stored in Supabase and protected by row-level security.</p></div><div className="achievement-counter"><strong>{coupleMessages.length}</strong><span>LOADED MESSAGES</span></div></div>{pairStatus?.status !== 'active' ? <div className="empty-state"><span>✉</span><strong>PAIRING REQUIRED</strong><p>Connect a second player in System Settings before opening a private message channel.</p><button className="secondary-button" onClick={() => setActiveApp('settings')}>OPEN PLAYER PAIRING</button></div> : <><div className="chat-thread">{coupleMessages.length === 0 ? <div className="empty-state"><span>⌁</span><strong>CHANNEL READY</strong><p>Send the first message to start this private conversation.</p></div> : coupleMessages.map((message) => <article key={message.id} className={'chat-message ' + (message.senderId === cloudUserId ? 'mine' : 'theirs')}><div className="chat-message-meta"><span>{message.senderId === cloudUserId ? 'YOU' : 'PAIRED PLAYER'}</span><time>{new Date(message.createdAt).toLocaleString()}</time></div><p>{message.content}</p>{message.senderId === cloudUserId && <button onClick={() => void removeMessage(message.id)}>DELETE</button>}</article>)}</div><form className="chat-composer" onSubmit={sendMessage}><textarea value={messageDraft} onChange={(event) => setMessageDraft(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Write a private message…" /><div><small>{messageDraft.length}/2000 · TEXT ONLY</small><button className="primary-button" type="submit" disabled={messageBusy || !messageDraft.trim()}>{messageBusy ? 'SENDING…' : 'SEND MESSAGE ↗'}</button></div></form></>}</section>}
         {activeApp === 'security' && <section className="security-page"><div className="gallery-toolbar"><div><div className="eyebrow">SECURITY CENTER / PLATFORM POSTURE</div><h2>Privacy by design.</h2><p>Review the safeguards and current boundaries of this application.</p></div></div><div className="security-grid"><article className="security-card"><span>01 / IDENTITY</span><h3>{cloudStatus === 'connected' ? 'Anonymous session connected' : 'Local-only session'}</h3><p>No email or password is required. Clearing browser storage can still remove the anonymous identity.</p></article><article className="security-card"><span>02 / DATABASE</span><h3>Row Level Security enabled</h3><p>Owner-only writes and paired shared-read policies are applied to cloud records.</p></article><article className="security-card"><span>03 / PAIRING</span><h3>{pairStatus?.status === 'active' ? 'Two accounts paired' : pairStatus?.status === 'pending' ? 'Invite pending' : 'Not paired'}</h3><p>Invite tokens are one-time and stored as hashes. Pairing does not expose private records.</p></article><article className="security-card"><span>04 / MEDIA</span><h3>Local media storage</h3><p>Photos and audio remain in this browser's IndexedDB. They are not cloud-synced.</p></article><article className="security-card"><span>05 / EXECUTION</span><h3>Code execution disabled</h3><p>Code Studio edits text files only. The app does not run arbitrary user code.</p></article><article className="security-card"><span>06 / NETWORK</span><h3>No external scanning</h3><p>Network Monitor uses synthetic events. No real third-party network inspection is performed.</p></article></div><article className="editor-panel"><div className="panel-heading">SAFE DATA PRACTICES</div><ul className="security-checklist"><li>Use private visibility unless you intentionally want a paired player to read a record.</li><li>Do not store passwords, API keys, account credentials or sensitive personal details.</li><li>Keep one-time invite codes private and share them only with the intended player.</li><li>Export and account recovery are not available yet. Do not clear browser storage if you need to retain this anonymous session.</li></ul><button className="secondary-button" onClick={() => setActiveApp('settings')}>OPEN ACCOUNT SETTINGS ↗</button></article></section>}
         {activeApp === 'calculator' && <section className="utility-page"><div className="gallery-toolbar"><div><div className="eyebrow">MATH TOOL / LOCAL</div><h2>Calculator.</h2><p>Basic arithmetic with input validation. No dynamic code evaluation.</p></div></div><article className="calculator-panel"><div className="calculator-display"><span>RESULT</span><strong>{calcResult}</strong></div><div className="calculator-inputs"><label>VALUE A<input type="number" value={calcLeft} onChange={(event) => setCalcLeft(event.target.value)} /></label><label>OPERATOR<select value={calcOperator} onChange={(event) => setCalcOperator(event.target.value)}><option value="+">Addition (+)</option><option value="-">Subtraction (−)</option><option value="*">Multiplication (×)</option><option value="/">Division (÷)</option></select></label><label>VALUE B<input type="number" value={calcRight} onChange={(event) => setCalcRight(event.target.value)} /></label></div><button className="primary-button" onClick={calculateResult}>CALCULATE ↗</button></article></section>}
         {activeApp === 'system' && <section className="utility-page"><div className="gallery-toolbar"><div><div className="eyebrow">SYSTEM MONITOR / SIMULATED TELEMETRY</div><h2>Workspace activity.</h2><p>These are application activity indicators derived from saved record counts, not measurements of your device CPU, RAM or battery.</p></div><div className="achievement-counter"><strong>{activityTotal}</strong><span>LOCAL RECORDS</span></div></div><div className="system-metrics">{simulatedMetrics.map((metric) => <article className="metric-card" key={metric.label}><div><span>{metric.label}</span><strong>{metric.value}%</strong></div><div className="metric-track"><i style={{ width: metric.value + '%' }} /></div><small>SIMULATED INDEX LOAD</small></article>)}</div><article className="editor-panel"><div className="panel-heading">STORAGE INVENTORY <span>LOCAL ONLY</span></div><div className="stat-row"><span>PROFILES</span><strong>{localProfiles.length}</strong></div><div className="stat-row"><span>MEMORIES</span><strong>{activeMemories.length}</strong></div><div className="stat-row"><span>ANSWERS</span><strong>{activeAnswers.length}</strong></div><div className="stat-row"><span>MEDIA FILES</span><strong>{activeAssets.length}</strong></div><div className="stat-row"><span>VIRTUAL FILES</span><strong>{activeVirtualFiles.length}</strong></div></article></section>}
