@@ -52,6 +52,7 @@ test('Creator Studio supports safe Timeline CRUD, keyboard tabs and persistent c
 
   await enterDesktopThroughTestShortcut(page);
   let studio = await openCreatorStudio(page);
+  expect(pageErrors).toEqual([]);
 
   const untrustedTitle = 'QA <img src=x onerror=alert(1)>';
   await studio.locator('#creatorTimelineDate').fill('QA RUN');
