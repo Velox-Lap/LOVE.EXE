@@ -96,7 +96,7 @@ export default function App() {
         setProfiles(mergedProfiles);
         setMemories(mergedMemories.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
         setAnswers(mergedAnswers);
-        setActiveProfile(mergedProfiles.find((profile) => profile.id === activeId && (!profile.ownerId || profile.ownerId === ownerId)) ?? mergedProfiles.find((profile) => !profile.ownerId || profile.ownerId === ownerId) ?? null);
+        setActiveProfile(mergedProfiles.find((profile) => profile.id === activeId && !profile.ownerId) ?? mergedProfiles.find((profile) => !profile.ownerId) ?? null);
       } catch {
         if (mounted) setToast('Local database is unavailable. Use a modern browser with site storage enabled.');
       } finally {
