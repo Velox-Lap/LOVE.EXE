@@ -19,9 +19,6 @@ permissions:
 jobs:
   platform-build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: platform
     steps:
       - name: Configure Git object format
         run: git config --global init.defaultObjectFormat sha256
@@ -34,6 +31,8 @@ jobs:
         with:
           node-version: 22
       - name: Install dependencies
+        working-directory: platform
         run: npm install --no-audit --no-fund
       - name: Type-check and build
+        working-directory: platform
         run: npm run build
