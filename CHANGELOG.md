@@ -1,5 +1,11 @@
 # LOVE.EXE — Changelog
 
+## 6.0.1 — Quality Assurance Patch
+- Corrected the remaining V5 version labels in the welcome screen and desktop status widget.
+- Versioned the Service Worker cache per patch release so clients install a clean app shell.
+- Added pinned Playwright Chromium end-to-end coverage for the Birthday Protocol, Creator Studio persistence and PWA app-shell installation.
+- Extended static validation to reject mismatched release labels and cache versions.
+
 ## 6.0 — Creator Studio Release
 - Added Creator Studio for editing/reordering Timeline chapters, Memory Archive story cards and the main letter without editing source files.
 - Added safe text-only rendering with bounded field lengths and item counts.
