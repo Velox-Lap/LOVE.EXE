@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
-import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile } from './lib/cloud';
+import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus } from './lib/cloud';
 import type { AppId, MemoryRecord, PlayerProfile, QuestionAnswer } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 
@@ -54,6 +54,10 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [cloudUserId, setCloudUserId] = useState<string | null>(null);
   const [cloudStatus, setCloudStatus] = useState<'connecting' | 'connected' | 'offline'>(cloudEnabled ? 'connecting' : 'offline');
+  const [pairStatus, setPairStatus] = useState<{ coupleId: string; status: 'pending' | 'active' | 'closed'; memberCount: number } | null>(null);
+  const [inviteCode, setInviteCode] = useState('');
+  const [joinCode, setJoinCode] = useState('');
+  const [pairBusy, setPairBusy] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -72,6 +76,8 @@ export default function App() {
             setCloudUserId(ownerId);
             setCloudStatus('connected');
             const remote = await loadCloudData();
+            const pair = await loadCoupleStatus();
+            if (mounted) setPairStatus(pair);
             const profileMap = new Map([...remote.profiles, ...localProfiles].map((item) => [item.id, item]));
             const memoryMap = new Map([...remote.memories, ...localMemories].map((item) => [item.id, item]));
             mergedProfiles = [...profileMap.values()];
@@ -124,6 +130,44 @@ export default function App() {
     setToast(message);
     window.setTimeout(() => setToast(''), 2800);
   };
+
+  async function createInvite() {
+    if (!cloudUserId || pairBusy) return;
+    setPairBusy(true);
+    try {
+      const code = crypto.randomUUID().replace(/-/g, '');
+      await createCoupleInvite(code);
+      setInviteCode(code);
+      setPairStatus({ coupleId: '', status: 'pending', memberCount: 1 });
+      showToast('One-time invite created. Share it only with the intended person.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not create invite.');
+    } finally { setPairBusy(false); }
+  }
+
+  async function joinInvite(event: FormEvent) {
+    event.preventDefault();
+    const code = joinCode.trim().toLowerCase();
+    if (!cloudUserId || pairBusy || !/^[a-f0-9]{32}$/.test(code)) {
+      showToast('Enter the complete 32-character invite code.');
+      return;
+    }
+    setPairBusy(true);
+    try {
+      await joinCoupleInvite(code);
+      setInviteCode('');
+      setJoinCode('');
+      const [pair, remote] = await Promise.all([loadCoupleStatus(), loadCloudData()]);
+      setPairStatus(pair);
+      setProfiles((current) => [...new Map([...current, ...remote.profiles].map((item) => [item.id, item])).values()]);
+      setMemories((current) => [...new Map([...current, ...remote.memories].map((item) => [item.id, item])).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      const normalized = remote.answers.map((item) => ({ ...item, id: item.profileId + ':' + item.questionId }));
+      setAnswers((current) => [...new Map([...current, ...normalized].map((item) => [item.id, item])).values()]);
+      showToast('Pair connected. Only records explicitly marked shared can be viewed.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Invite could not be used.');
+    } finally { setPairBusy(false); }
+  }
 
   async function createProfile(event: FormEvent) {
     event.preventDefault();
@@ -320,7 +364,7 @@ export default function App() {
 
         {activeApp === 'terminal' && <section className="terminal-panel"><div className="terminal-title"><span>LOCAL APP TERMINAL</span><span>NO OS SHELL ACCESS</span></div><div className="terminal-output" role="log" aria-live="polite">{terminalLines.map((line, index) => <div key={index}>{line}</div>)}</div><form className="terminal-form" onSubmit={runCommand}><label htmlFor="terminal-command">&gt;</label><input id="terminal-command" value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} placeholder="type help" autoComplete="off" /><button type="submit">EXECUTE</button></form></section>}
 
-        {activeApp === 'settings' && <section className="settings-grid"><article className="editor-panel"><div className="panel-heading">PLAYER PROFILES <span>{profiles.length} / 2</span></div>{profiles.map((profile) => <div className="profile-row" key={profile.id}><span>{profile.avatar}</span><strong>{profile.displayName}</strong><small>{profile.id.slice(0, 8)}</small><button onClick={() => void switchProfile(profile)}>SWITCH</button></div>)}<p className="privacy-note">Guest profiles are stored locally and can sync to this browser's anonymous cloud identity when connected. Cross-device pairing and recovery are not implemented yet.</p></article><article className="editor-panel"><div className="panel-heading">DATA CONTROL</div><p>Records are stored locally and may sync to this browser's anonymous cloud identity. A lost anonymous session cannot currently be recovered.</p><button className="secondary-button" onClick={() => showToast('Export and recovery tools are scheduled for Phase 1.')}>EXPORT / RECOVERY</button><p className="privacy-note">Do not store passwords, account credentials, or other secrets in this application.</p></article></section>}
+        {activeApp === 'settings' && <section className="settings-grid"><article className="editor-panel"><div className="panel-heading">PLAYER PROFILES <span>{profiles.length} / 2</span></div>{profiles.map((profile) => <div className="profile-row" key={profile.id}><span>{profile.avatar}</span><strong>{profile.displayName}</strong><small>{profile.id.slice(0, 8)}</small><button onClick={() => void switchProfile(profile)}>SWITCH</button></div>)}<p className="privacy-note">Guest profiles are stored locally and can sync to this browser's anonymous cloud identity when connected. Cross-device pairing and recovery are not implemented yet.</p></article><article className="editor-panel"><div className="panel-heading">PLAYER PAIRING <span>{pairStatus?.status?.toUpperCase() ?? 'NOT CONNECTED'}</span></div>{!cloudUserId ? <p>Cloud identity is unavailable. Pairing requires the anonymous cloud session.</p> : pairStatus?.status === 'active' ? <><p>Two accounts are paired. Private memories and answers remain private; only records marked shared are readable by the other account.</p><p className="privacy-note">Pair ID: {pairStatus.coupleId.slice(0, 8)} · {pairStatus.memberCount} members</p></> : pairStatus?.status === 'pending' ? <><p>Invite created. It can be used once by one other account.</p><div className="invite-code">{inviteCode || 'Invite token is stored only in the creating session. Keep it safe.'}</div>{inviteCode && <button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(inviteCode).then(() => showToast('Invite code copied.')).catch(() => showToast('Clipboard unavailable; select and copy the code.')); }}>COPY INVITE CODE</button>}</> : <><p>Create a one-time invite for the other player, or enter an invite code received from them. No email or password is required.</p><button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>CREATE ONE-TIME INVITE</button><form className="pair-join-form" onSubmit={joinInvite}><label htmlFor="pair-code">INVITE CODE</label><input id="pair-code" value={joinCode} onChange={(event) => setJoinCode(event.target.value.toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 32))} maxLength={32} placeholder="32-character code" autoComplete="off" /><button className="primary-button" disabled={pairBusy || joinCode.length !== 32} type="submit">JOIN PAIR ↗</button></form></>}<p className="privacy-note">Invite codes are one-time, high-entropy tokens. Do not post them publicly. Anonymous sessions cannot currently be recovered if browser storage is cleared.</p></article><article className="editor-panel"><div className="panel-heading">DATA CONTROL</div><p>Records are stored locally and may sync to this browser's anonymous cloud identity. A lost anonymous session cannot currently be recovered.</p><button className="secondary-button" onClick={() => showToast('Export and recovery tools are scheduled for Phase 1.')}>EXPORT / RECOVERY</button><p className="privacy-note">Do not store passwords, account credentials, or other secrets in this application.</p></article></section>}
       </section>
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
