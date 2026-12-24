@@ -236,7 +236,10 @@ export default function App() {
     const newlyEarned = achievementCandidates.filter((item) => item.eligible && !earnedAchievementIds.has(item.id));
     if (newlyEarned.length === 0) return;
     const records = newlyEarned.map((item) => ({ id: activeProfile.id + ':' + item.id, profileId: activeProfile.id, achievementId: item.id, unlockedAt: new Date().toISOString() }));
-    setAchievementRecords((current) => [...current, ...records]);
+    setAchievementRecords((current) => {
+      const existing = new Set(current.map((record) => record.id));
+      return [...current, ...records.filter((record) => !existing.has(record.id))];
+    });
     void Promise.all(records.map((record) => storage.saveAchievement(record))).catch(() => showToast('Achievement unlocked, but local save failed.'));
   }, [activeProfile?.id, achievementCandidates, earnedAchievementIds]);
 
