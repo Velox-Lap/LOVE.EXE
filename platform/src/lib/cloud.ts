@@ -24,7 +24,7 @@ export async function loadCloudData(): Promise<{ profiles: PlayerProfile[]; memo
   if (!supabase) return { profiles: [], memories: [] };
   const [profilesResult, memoriesResult] = await Promise.all([
     supabase.from('player_profiles').select('id,display_name,avatar_key,created_at').order('created_at'),
-    supabase.from('memories').select('id,title,body,category,visibility,created_at').order('created_at', { ascending: false })
+    supabase.from('memories').select('id,profile_id,title,body,category,visibility,created_at').order('created_at', { ascending: false })
   ]);
   if (profilesResult.error) throw profilesResult.error;
   if (memoriesResult.error) throw memoriesResult.error;
@@ -34,7 +34,7 @@ export async function loadCloudData(): Promise<{ profiles: PlayerProfile[]; memo
     })),
     memories: (memoriesResult.data ?? []).map((row) => ({
       id: row.id, title: row.title, body: row.body, category: row.category,
-      visibility: row.visibility, createdAt: row.created_at
+      visibility: row.visibility, profileId: row.profile_id, createdAt: row.created_at
     }))
   };
 }
@@ -51,7 +51,7 @@ export async function syncProfile(profile: PlayerProfile, ownerId: string): Prom
 export async function syncMemory(memory: MemoryRecord, ownerId: string, profileId: string): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.from('memories').upsert({
-    id: memory.id, owner_id: ownerId, profile_id: profileId, title: memory.title,
+    id: memory.id, owner_id: ownerId, profile_id: memory.profileId ?? profileId, title: memory.title,
     body: memory.body, category: memory.category, visibility: memory.visibility,
     created_at: memory.createdAt
   });
