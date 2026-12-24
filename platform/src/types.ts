@@ -16,6 +16,8 @@ export type MemoryRecord = {
   createdAt: string;
 };
 
+export type CoupleMessage = { id: string; coupleId: string; senderId: string; content: string; createdAt: string };
+
 export type AchievementRecord = { id: string; profileId: string; achievementId: string; unlockedAt: string };
 
 export type WorldProgress = { x: number; y: number; collected: string[]; questComplete: boolean };
