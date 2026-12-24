@@ -5,6 +5,7 @@ import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswe
 import type { AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
+import { stepWorld } from './lib/worldLogic';
 
 const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'overview', label: 'System Overview', icon: '◈', hint: 'Your digital world at a glance' },
@@ -309,15 +310,11 @@ export default function App() {
   function moveWorld(dx: number, dy: number) {
     if (!activeProfile) return;
     setWorldProgress((current) => {
-      const x = current.x + dx;
-      const y = current.y + dy;
-      if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT || WORLD_BLOCKS.has(x + ',' + y)) return current;
-      const found = WORLD_ITEMS.find((item) => item.x === x && item.y === y && !current.collected.includes(item.id));
-      const collected = found ? [...current.collected, found.id] : current.collected;
-      const questComplete = collected.length === WORLD_ITEMS.length;
-      const next: WorldProgress = { x, y, collected, questComplete };
-      if (found) setWorldMessage('Fragment recovered: ' + found.label + '.');
-      if (questComplete && !current.questComplete) setWorldMessage('All fragments recovered. Return to the beacon at 6,3 and press INTERACT.');
+      const result = stepWorld(current, dx, dy, { width: WORLD_WIDTH, height: WORLD_HEIGHT, blocked: WORLD_BLOCKS, items: WORLD_ITEMS });
+      const next = result.progress;
+      if (next === current) return current;
+      if (result.collectedItem) setWorldMessage('Fragment recovered: ' + result.collectedItem.label + '.');
+      if (next.questComplete && !current.questComplete) setWorldMessage('All fragments recovered. Return to the beacon at 6,3 and press INTERACT.');
       void storage.saveWorldProgress(activeProfile.id, next).catch(() => setWorldMessage('Progress changed but could not be saved locally.'));
       return next;
     });
