@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
 import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite } from './lib/cloud';
-import type { AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile } from './types';
+import type { AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
 
@@ -12,6 +12,7 @@ const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'gallery', label: 'Media Gallery', icon: '▣', hint: 'Photos and audio kept on this device' },
   { id: 'timeline', label: 'Memory Timeline', icon: '◷', hint: 'A chronological view of saved moments' },
   { id: 'files', label: 'File Manager', icon: '▤', hint: 'Manage files inside your virtual workspace' },
+  { id: 'world', label: 'Pixel World', icon: '✧', hint: 'Explore a small persistent RPG world' },
   { id: 'achievements', label: 'Achievements', icon: '✧', hint: 'Milestones and collectible progress' },
   { id: 'questions', label: 'Question Bank', icon: '⌕', hint: 'Discover each other, one prompt at a time' },
   { id: 'games', label: 'Arcade Lab', icon: '⌘', hint: 'Small games and technology challenges' },
@@ -28,6 +29,15 @@ const DAILY_QUESTIONS = [
 ];
 
 const makeId = () => crypto.randomUUID();
+const WORLD_WIDTH = 12;
+const WORLD_HEIGHT = 8;
+const WORLD_BLOCKS = new Set(['4,0','4,1','4,2','4,3','8,2','8,3','8,4','8,5','1,6','2,6','3,6','9,6','10,6']);
+const WORLD_ITEMS = [
+  { id: 'memory-shard', x: 3, y: 2, glyph: '◆', label: 'Memory Shard' },
+  { id: 'signal-core', x: 9, y: 1, glyph: '✦', label: 'Signal Core' },
+  { id: 'dream-fragment', x: 7, y: 6, glyph: '◇', label: 'Dream Fragment' }
+];
+const DEFAULT_WORLD: WorldProgress = { x: 1, y: 1, collected: [], questComplete: false };
 const readArrayAnswer = (value: string): string[] => { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []; } catch { return []; } };
 const displayAnswer = (question: (typeof QUESTION_BANK)[number], value?: string) => {
   if (!value) return '';
@@ -58,6 +68,8 @@ export default function App() {
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const [fileNameDraft, setFileNameDraft] = useState('untitled.txt');
   const [fileContentDraft, setFileContentDraft] = useState('');
+  const [worldProgress, setWorldProgress] = useState<WorldProgress>(DEFAULT_WORLD);
+  const [worldMessage, setWorldMessage] = useState('Find the three fragments and return to the central beacon.');
   const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
   const [questionCategory, setQuestionCategory] = useState<string>('All');
   const [selectedQuestionId, setSelectedQuestionId] = useState(QUESTION_BANK[0].id);
@@ -137,6 +149,17 @@ export default function App() {
     void initialize();
     return () => { mounted = false; };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    setWorldProgress(DEFAULT_WORLD);
+    if (activeProfile) {
+      void storage.getWorldProgress(activeProfile.id).then((saved) => {
+        if (active) setWorldProgress(saved ?? DEFAULT_WORLD);
+      }).catch(() => { if (active) setWorldMessage('World progress could not be loaded from local storage.'); });
+    }
+    return () => { active = false; };
+  }, [activeProfile?.id]);
 
   const dailyQuestion = useMemo(() => DAILY_QUESTIONS[new Date().getDate() % DAILY_QUESTIONS.length], []);
   const visibleQuestions = useMemo(() => QUESTION_BANK.filter((question) => questionCategory === 'All' || question.category === questionCategory), [questionCategory]);
@@ -246,6 +269,52 @@ export default function App() {
     setActiveProfile(profile);
     setActiveApp('overview');
   }
+
+  function moveWorld(dx: number, dy: number) {
+    if (!activeProfile) return;
+    setWorldProgress((current) => {
+      const x = current.x + dx;
+      const y = current.y + dy;
+      if (x < 0 || x >= WORLD_WIDTH || y < 0 || y >= WORLD_HEIGHT || WORLD_BLOCKS.has(x + ',' + y)) return current;
+      const found = WORLD_ITEMS.find((item) => item.x === x && item.y === y && !current.collected.includes(item.id));
+      const collected = found ? [...current.collected, found.id] : current.collected;
+      const questComplete = collected.length === WORLD_ITEMS.length;
+      const next: WorldProgress = { x, y, collected, questComplete };
+      if (found) setWorldMessage('Fragment recovered: ' + found.label + '.');
+      if (questComplete && !current.questComplete) setWorldMessage('All fragments recovered. Return to the beacon at 6,3 and press INTERACT.');
+      void storage.saveWorldProgress(activeProfile.id, next).catch(() => setWorldMessage('Progress changed but could not be saved locally.'));
+      return next;
+    });
+  }
+
+  function interactWorld() {
+    if (Math.abs(worldProgress.x - 2) + Math.abs(worldProgress.y - 5) <= 1) {
+      setWorldMessage('NOVA // Welcome, explorer. The world is quiet, but its memories are scattered. Recover the three fragments.');
+      return;
+    }
+    if (worldProgress.x === 6 && worldProgress.y === 3) {
+      setWorldMessage(worldProgress.questComplete ? 'BEACON // Memory World restored. Secret archive unlocked in the next chapter.' : 'BEACON // Three fragments are missing. Explore the map and collect every glowing shard.');
+      return;
+    }
+    setWorldMessage('No interaction nearby. Move beside NOVA or the central beacon.');
+  }
+
+  useEffect(() => {
+    if (activeApp !== 'world') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)) return;
+      const directions: Record<string, [number, number]> = {
+        ArrowUp: [0,-1], w: [0,-1], ArrowDown: [0,1], s: [0,1],
+        ArrowLeft: [-1,0], a: [-1,0], ArrowRight: [1,0], d: [1,0]
+      };
+      const direction = directions[event.key];
+      if (direction) { event.preventDefault(); moveWorld(direction[0], direction[1]); }
+      if (event.key.toLowerCase() === 'e') { event.preventDefault(); interactWorld(); }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeApp, activeProfile?.id, worldProgress.x, worldProgress.y, worldProgress.questComplete]);
 
   async function createVirtualFile() {
     if (!activeProfile || activeVirtualFiles.length >= 100) { showToast('Virtual workspace limit reached (100 files per profile).'); return; }
@@ -489,7 +558,8 @@ export default function App() {
           <div className="gallery-grid">{activeAssets.length === 0 ? <div className="empty-state gallery-empty"><span>▣</span><strong>NO MEDIA ARCHIVED</strong><p>Add photos or audio recordings to begin your local gallery.</p></div> : activeAssets.map((asset) => <article className="gallery-card" key={asset.id}><div className="gallery-preview"><AssetPreview asset={asset} /></div><div className="gallery-card-meta"><strong title={asset.name}>{asset.name}</strong><span>{asset.mimeType.startsWith('image/') ? 'IMAGE' : 'AUDIO'} · {(asset.size / 1024 / 1024).toFixed(2)} MB</span><small>{new Date(asset.createdAt).toLocaleString()}</small><button onClick={() => void deleteMedia(asset.id)}>DELETE</button></div></article>)}</div>
           <p className="privacy-note">Storage limit: 50 files per player, 15 MB per file. Browser storage may be cleared by device settings; export and cloud backup are not yet available for media.</p>
         </section>}
-{activeApp === 'files' && <section className="file-manager-page"><div className="gallery-toolbar"><div><div className="eyebrow">VIRTUAL FILESYSTEM / {activeVirtualFiles.length} FILES</div><h2>Your workspace.</h2><p>These files exist only inside LOVE.EXE. The app cannot browse, read or modify files on your device.</p></div><button className="primary-button" onClick={() => void createVirtualFile()}>＋ NEW FILE</button></div><div className="file-manager-layout"><aside className="file-list"><div className="panel-heading">WORKSPACE FILES <span>{activeVirtualFiles.length}/100</span></div>{activeVirtualFiles.length === 0 ? <p className="privacy-note">No files yet. Create a TXT or JSON document.</p> : activeVirtualFiles.map((file) => <button className={'virtual-file-row ' + (selectedFileId === file.id ? 'selected' : '')} key={file.id} onClick={() => { setSelectedFileId(file.id); setFileNameDraft(file.name); setFileContentDraft(file.content); }}><span>{file.name.toLowerCase().endsWith('.json') ? '{ }' : 'TXT'}</span><strong>{file.name}</strong><small>{new Date(file.updatedAt).toLocaleDateString()}</small></button>)}</aside><article className="editor-panel virtual-file-editor"><div className="panel-heading">DOCUMENT EDITOR <span>LOCAL ONLY</span></div>{selectedFileId && activeVirtualFiles.some((file) => file.id === selectedFileId) ? <><label htmlFor="virtual-file-name">FILE NAME</label><input id="virtual-file-name" value={fileNameDraft} onChange={(event) => setFileNameDraft(event.target.value)} maxLength={80} /><label htmlFor="virtual-file-content">CONTENT</label><textarea id="virtual-file-content" className="virtual-code-editor" value={fileContentDraft} onChange={(event) => setFileContentDraft(event.target.value)} rows={18} maxLength={50000} spellCheck={false} /><div className="virtual-file-actions"><button className="primary-button" onClick={() => void saveVirtualFile()}>SAVE FILE</button><button className="secondary-button" onClick={() => void deleteVirtualFile(selectedFileId)}>DELETE</button></div></> : <div className="empty-state"><span>▤</span><strong>SELECT A DOCUMENT</strong><p>Choose a file from the workspace or create a new one.</p></div>}</article></div><p className="privacy-note">Supported: plain text and JSON editing. Limits: 100 files per player, 50 KB per file. This is a sandboxed virtual filesystem, not access to your computer's storage.</p></section>}
+{activeApp === 'world' && <section className="pixel-world-page"><div className="gallery-toolbar"><div><div className="eyebrow">MEMORY WORLD / ZONE 01</div><h2>The Signal Garden.</h2><p>A small single-player pixel RPG prototype. Progress is saved locally for the active player.</p></div><div className="world-counter"><strong>{worldProgress.collected.length} / {WORLD_ITEMS.length}</strong><span>FRAGMENTS FOUND</span></div></div><div className="world-layout"><div className="world-scene"><div className="world-map" style={{ gridTemplateColumns: 'repeat(' + WORLD_WIDTH + ', minmax(0, 1fr))' }}>{Array.from({ length: WORLD_HEIGHT }, (_, y) => Array.from({ length: WORLD_WIDTH }, (_, x) => { const key = x + ',' + y; const blocked = WORLD_BLOCKS.has(key); const item = WORLD_ITEMS.find((entry) => entry.x === x && entry.y === y && !worldProgress.collected.includes(entry.id)); const isPlayer = worldProgress.x === x && worldProgress.y === y; const isNpc = x === 2 && y === 5; const isBeacon = x === 6 && y === 3; return <div key={key} className={'world-tile ' + (blocked ? 'blocked' : '') + (isPlayer ? ' player-tile' : '') + (isBeacon ? ' beacon-tile' : '')}>{isPlayer ? <span>🧑‍🚀</span> : item ? <span className="world-item">{item.glyph}</span> : isNpc ? <span className="world-npc">✿</span> : isBeacon ? <span className="world-beacon">◎</span> : blocked ? <span className="world-rock">▧</span> : null}</div>; }))}</div><div className="world-legend"><span>🧑‍🚀 YOU</span><span>✿ NOVA</span><span>◆ FRAGMENT</span><span>◎ BEACON</span></div></div><aside className="world-side-panel"><div className="panel-heading">MISSION STATUS <span>ACTIVE</span></div><h3>Restore the Signal Garden</h3><p>Collect the three lost fragments, then return to the central beacon.</p><div className="world-quest-list">{WORLD_ITEMS.map((item) => <div key={item.id} className={worldProgress.collected.includes(item.id) ? 'collected' : ''}><span>{worldProgress.collected.includes(item.id) ? '✓' : '◇'}</span>{item.label}</div>)}</div><div className="world-dialogue"><span>NOVA / SYSTEM MESSAGE</span><p>{worldMessage}</p></div><div className="world-controls"><button onClick={() => moveWorld(0,-1)}>▲</button><div><button onClick={() => moveWorld(-1,0)}>◀</button><button onClick={() => moveWorld(0,1)}>▼</button><button onClick={() => moveWorld(1,0)}>▶</button></div><button className="interact-button" onClick={interactWorld}>INTERACT / E</button></div><small>Keyboard: WASD / arrows to move · E to interact</small></aside></div></section>}
+        {activeApp === 'files' && <section className="file-manager-page"><div className="gallery-toolbar"><div><div className="eyebrow">VIRTUAL FILESYSTEM / {activeVirtualFiles.length} FILES</div><h2>Your workspace.</h2><p>These files exist only inside LOVE.EXE. The app cannot browse, read or modify files on your device.</p></div><button className="primary-button" onClick={() => void createVirtualFile()}>＋ NEW FILE</button></div><div className="file-manager-layout"><aside className="file-list"><div className="panel-heading">WORKSPACE FILES <span>{activeVirtualFiles.length}/100</span></div>{activeVirtualFiles.length === 0 ? <p className="privacy-note">No files yet. Create a TXT or JSON document.</p> : activeVirtualFiles.map((file) => <button className={'virtual-file-row ' + (selectedFileId === file.id ? 'selected' : '')} key={file.id} onClick={() => { setSelectedFileId(file.id); setFileNameDraft(file.name); setFileContentDraft(file.content); }}><span>{file.name.toLowerCase().endsWith('.json') ? '{ }' : 'TXT'}</span><strong>{file.name}</strong><small>{new Date(file.updatedAt).toLocaleDateString()}</small></button>)}</aside><article className="editor-panel virtual-file-editor"><div className="panel-heading">DOCUMENT EDITOR <span>LOCAL ONLY</span></div>{selectedFileId && activeVirtualFiles.some((file) => file.id === selectedFileId) ? <><label htmlFor="virtual-file-name">FILE NAME</label><input id="virtual-file-name" value={fileNameDraft} onChange={(event) => setFileNameDraft(event.target.value)} maxLength={80} /><label htmlFor="virtual-file-content">CONTENT</label><textarea id="virtual-file-content" className="virtual-code-editor" value={fileContentDraft} onChange={(event) => setFileContentDraft(event.target.value)} rows={18} maxLength={50000} spellCheck={false} /><div className="virtual-file-actions"><button className="primary-button" onClick={() => void saveVirtualFile()}>SAVE FILE</button><button className="secondary-button" onClick={() => void deleteVirtualFile(selectedFileId)}>DELETE</button></div></> : <div className="empty-state"><span>▤</span><strong>SELECT A DOCUMENT</strong><p>Choose a file from the workspace or create a new one.</p></div>}</article></div><p className="privacy-note">Supported: plain text and JSON editing. Limits: 100 files per player, 50 KB per file. This is a sandboxed virtual filesystem, not access to your computer's storage.</p></section>}
         {activeApp === 'timeline' && <section className="timeline-page"><div className="gallery-toolbar"><div><div className="eyebrow">MEMORY CHRONOLOGY / {timelineItems.length} EVENTS</div><h2>Your moments, in order.</h2><p>Written memories and locally archived media are arranged from newest to oldest.</p></div><button className="secondary-button" onClick={() => setActiveApp('memories')}>＋ WRITE MEMORY</button></div>{timelineItems.length === 0 ? <div className="empty-state"><span>◷</span><strong>NO EVENTS YET</strong><p>Save a memory or add media to start your timeline.</p></div> : <div className="timeline-track">{timelineItems.map((item) => <article className="timeline-event" key={item.kind + item.id}><div className="timeline-node" /><div className="timeline-date">{new Date(item.createdAt).toLocaleString()}</div><div className="timeline-content"><span>{item.kind === 'memory' ? 'WRITTEN MEMORY' : 'MEDIA ARCHIVE'}</span><h3>{item.title}</h3>{item.kind === 'memory' ? <p>{item.detail}</p> : <div className="timeline-media"><AssetPreview asset={activeAssets.find((asset) => asset.id === item.id)!} /></div>}</div></article>)}</div>}</section>}
                 {activeApp === 'achievements' && <section className="achievement-page"><div className="gallery-toolbar"><div><div className="eyebrow">PLAYER PROGRESSION / COLLECTION</div><h2>Every step leaves a trace.</h2><p>Milestones unlock automatically from your saved progress. No streak penalties or expiring rewards.</p></div><div className="achievement-counter"><strong>{unlockedAchievements.filter((item) => item.unlocked).length}</strong><span>/ {unlockedAchievements.length} UNLOCKED</span></div></div><div className="achievement-grid">{unlockedAchievements.map((item, index) => <article className={'achievement-card ' + (item.unlocked ? 'unlocked' : 'locked')} key={item.id}><div className="achievement-glyph">{item.unlocked ? '✦' : '◇'}</div><div className="eyebrow">COLLECTIBLE / {String(index + 1).padStart(2, '0')}</div><h3>{item.title}</h3><p>{item.detail}</p><span>{item.unlocked ? 'UNLOCKED' : 'LOCKED'}</span></article>)}</div></section>}
         {activeApp === 'questions' && <section className="question-system">
