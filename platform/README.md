@@ -35,6 +35,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - Virtual File Manager with per-player TXT/JSON create, edit, save and delete operations in an isolated IndexedDB filesystem.
 - Progression achievements that unlock from saved activity without streak penalties.
 - Playable Signal Sequence logic challenge and a synthetic cybersecurity log-analysis challenge.
+- Persistent top-down Pixel World prototype with keyboard and touch controls, three collectible fragments, NPC interaction and per-player local save state.
 - App-scoped terminal interface; no OS shell, device filesystem access or real third-party network scanning.
 - Responsive dark sci-fi interface.
 
@@ -57,7 +58,7 @@ Automated tests cover question-bank integrity, supported answer schemas, sequenc
 - Cloud media upload and cross-device media sharing.
 - Account recovery, unpairing, and identity transfer.
 - Realtime co-op world, chat and synchronized multiplayer.
-- Full 2D pixel RPG, world maps, NPC dialogue and quest runtime.
+- Expanded pixel RPG with larger world maps, branching NPC dialogue, quest runtime and co-op.
 - Full code IDE with sandbox execution, database query console, simulated system monitor, and additional virtual desktop utilities.
 - Real AI integrations or external notifications.
 - Export/import and backup tooling.
