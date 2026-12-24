@@ -1,13 +1,14 @@
-import type { MemoryRecord, PlayerProfile, QuestionAnswer } from '../types';
+import type { MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer } from '../types';
 
 const DB_NAME = 'love-exe-platform';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const PROFILE_STORE = 'profiles';
 const MEMORY_STORE = 'memories';
 const META_STORE = 'meta';
 const ANSWER_STORE = 'answers';
+const ASSET_STORE = 'assets';
 
-type StoreName = typeof PROFILE_STORE | typeof MEMORY_STORE | typeof META_STORE | typeof ANSWER_STORE;
+type StoreName = typeof PROFILE_STORE | typeof MEMORY_STORE | typeof META_STORE | typeof ANSWER_STORE | typeof ASSET_STORE;
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -22,6 +23,7 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(MEMORY_STORE)) db.createObjectStore(MEMORY_STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE, { keyPath: 'key' });
       if (!db.objectStoreNames.contains(ANSWER_STORE)) db.createObjectStore(ANSWER_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(ASSET_STORE)) db.createObjectStore(ASSET_STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Could not open local database.'));
@@ -47,6 +49,9 @@ export const storage = {
   saveMemory: (memory: MemoryRecord) => requestValue<IDBValidKey>(MEMORY_STORE, 'readwrite', (store) => store.put(memory)),
   deleteMemory: (id: string) => requestValue<undefined>(MEMORY_STORE, 'readwrite', (store) => store.delete(id)),
   listAnswers: () => requestValue<QuestionAnswer[]>(ANSWER_STORE, 'readonly', (store) => store.getAll()),
+  listAssets: () => requestValue<MediaAsset[]>(ASSET_STORE, 'readonly', (store) => store.getAll()),
+  saveAsset: (asset: MediaAsset) => requestValue<IDBValidKey>(ASSET_STORE, 'readwrite', (store) => store.put(asset)),
+  deleteAsset: (id: string) => requestValue<undefined>(ASSET_STORE, 'readwrite', (store) => store.delete(id)),
   saveAnswer: (answer: QuestionAnswer) => requestValue<IDBValidKey>(ANSWER_STORE, 'readwrite', (store) => store.put(answer)),
   getActiveProfile: async () => {
     const result = await requestValue<{ key: string; value: string } | undefined>(META_STORE, 'readonly', (store) => store.get('active-profile'));
