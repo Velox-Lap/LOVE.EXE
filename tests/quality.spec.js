@@ -1,0 +1,130 @@
+import { test, expect } from '@playwright/test';
+
+async function enterDesktopThroughTestShortcut(page) {
+  await page.goto('/?test=1');
+  await expect(page.locator('#protocolSkip')).toBeVisible();
+  await page.locator('#protocolSkip').click();
+  await expect(page.locator('#desktop')).toBeVisible();
+}
+
+async function openCreatorStudio(page) {
+  await page.locator('.desktop-icon[data-open="creator"]').click();
+  const studio = page.locator('.app-window[data-app-id="creator"]');
+  await expect(studio).toBeVisible();
+  return studio;
+}
+
+test('Birthday Protocol completes the real boot, puzzle, reveal and desktop path', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  await page.goto('/');
+  await expect(page.locator('#bootEnter')).toBeVisible();
+  await page.locator('#bootEnter').click();
+
+  await expect(page.locator('#protocolPuzzle')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: '31 JULY 2026' }).click();
+  await page.getByRole('button', { name: '29 DECEMBER' }).click();
+  await expect(page.locator('#puzzleAnswerForm')).toBeVisible();
+  await page.locator('#puzzleAnswer').fill('LOVE');
+  await page.locator('#puzzleAnswerForm button[type="submit"]').click();
+
+  await expect(page.locator('#protocolBirthday')).toBeVisible({ timeout: 8_000 });
+  await expect(page.locator('#birthdayDateLabel')).toHaveText('29 DECEMBER');
+  await page.locator('#birthdayOpenLetter').click();
+  await expect(page.locator('#birthdayMessage')).toBeVisible();
+  await page.locator('#birthdayEnterDesktop').click();
+  await expect(page.locator('#desktop')).toBeVisible();
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('Creator Studio supports safe Timeline CRUD, keyboard tabs and persistent content', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  await enterDesktopThroughTestShortcut(page);
+  let studio = await openCreatorStudio(page);
+
+  const untrustedTitle = 'QA <img src=x onerror=alert(1)>';
+  await studio.locator('#creatorTimelineDate').fill('QA RUN');
+  await studio.locator('#creatorTimelineTitle').fill(untrustedTitle);
+  await studio.locator('#creatorTimelineBody').fill('Browser acceptance test content.');
+  await studio.locator('#creatorTimelineTag').fill('AUTOMATED QA');
+  await studio.locator('#creatorTimelineForm button[type="submit"]').click();
+
+  const timeline = studio.locator('#creatorTimelineItems');
+  const maliciousRow = timeline.locator('.creator-item').filter({ hasText: untrustedTitle });
+  await expect(maliciousRow).toHaveCount(1);
+  await expect(maliciousRow.locator('img')).toHaveCount(0);
+
+  await maliciousRow.locator('[data-timeline-action="up"]').click();
+  const titlesAfterMove = await timeline.locator('.creator-item-copy strong').allTextContents();
+  expect(titlesAfterMove.indexOf(untrustedTitle)).toBe(titlesAfterMove.indexOf('Something wonderful') - 1);
+
+  await maliciousRow.locator('[data-timeline-action="edit"]').click();
+  await studio.locator('#creatorTimelineTitle').fill('QA updated chapter');
+  await studio.locator('#creatorTimelineForm button[type="submit"]').click();
+  const updatedRow = timeline.locator('.creator-item').filter({ hasText: 'QA updated chapter' });
+  await expect(updatedRow).toHaveCount(1);
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await updatedRow.locator('[data-timeline-action="delete"]').click();
+  await expect(timeline).not.toContainText('QA updated chapter');
+
+  await studio.locator('#creatorTabTimeline').focus();
+  await studio.locator('#creatorTabTimeline').press('ArrowRight');
+  await expect(studio.locator('#creatorTabMemories')).toHaveAttribute('aria-selected', 'true');
+  await expect(studio.locator('#creatorPanelMemories')).toBeVisible();
+
+  await studio.locator('#creatorMemoryTitle').fill('QA memory card');
+  await studio.locator('#creatorMemoryTag').fill('AUTOMATED QA');
+  await studio.locator('#creatorMemoryText').fill('A memory card created by the browser test.');
+  await studio.locator('#creatorMemoryForm button[type="submit"]').click();
+  await expect(studio.locator('#creatorMemoryItems')).toContainText('QA memory card');
+
+  await studio.locator('#creatorTabLetter').click();
+  await studio.locator('#creatorLetterHeading').fill('QA letter heading');
+  await studio.locator('#creatorLetterBody').fill('QA letter body persists after reload.');
+  await studio.locator('#creatorLetterSignature').fill('QA test');
+  await studio.locator('#creatorLetterForm button[type="submit"]').click();
+
+  await page.reload();
+  await expect(page.locator('#protocolSkip')).toBeVisible();
+  await page.locator('#protocolSkip').click();
+  await expect(page.locator('#desktop')).toBeVisible();
+  studio = await openCreatorStudio(page);
+  await expect(studio.locator('#creatorTabTimeline')).toBeVisible();
+
+  await studio.locator('#creatorTabMemories').click();
+  await expect(studio.locator('#creatorMemoryItems')).toContainText('QA memory card');
+  await studio.locator('#creatorTabLetter').click();
+  await expect(studio.locator('#creatorLetterHeading')).toHaveValue('QA letter heading');
+  await expect(studio.locator('#creatorLetterBody')).toHaveValue('QA letter body persists after reload.');
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('PWA manifest and Service Worker app shell are available in Chromium', async ({ page }) => {
+  await page.goto('/');
+
+  const manifestResponse = await page.request.get('/manifest.webmanifest');
+  expect(manifestResponse.ok()).toBeTruthy();
+  const manifest = await manifestResponse.json();
+  expect(manifest.name).toContain('LOVE.EXE 6.0.1');
+
+  const worker = await page.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) return null;
+    const registration = await navigator.serviceWorker.ready;
+    return registration.active?.scriptURL || null;
+  });
+  expect(worker).toContain('/service-worker.js');
+
+  const cachedPaths = await page.evaluate(async () => {
+    const cache = await caches.open('love-exe-shell-v6-0-1');
+    const requests = await cache.keys();
+    return requests.map((request) => new URL(request.url).pathname);
+  });
+  expect(cachedPaths.some((pathname) => pathname.endsWith('/creator-studio.css'))).toBeTruthy();
+  expect(cachedPaths.some((pathname) => pathname.endsWith('/assets/icon-192.png'))).toBeTruthy();
+});
