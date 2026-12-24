@@ -116,7 +116,7 @@ export default function App() {
   }, [visibleQuestions, selectedQuestionId]);
 
   useEffect(() => {
-    setAnswerDraft(activeAnswer?.answer ?? (selectedQuestion.type === 'ranking' ? JSON.stringify(selectedQuestion.options ?? []) : selectedQuestion.type === 'multi_choice' ? '[]' : ''));
+    setAnswerDraft(activeAnswer?.answer ?? (selectedQuestion.type === 'ranking' ? JSON.stringify(selectedQuestion.options ?? []) : selectedQuestion.type === 'multi_choice' ? '[]' : selectedQuestion.type === 'scale' ? '3' : ''));
     setAnswerVisibility(activeAnswer?.visibility ?? 'private');
   }, [activeAnswer?.id, activeProfile?.id, selectedQuestion.id]);
 
