@@ -793,7 +793,7 @@
       const pack = {
         format: 'LOVE.EXE-CONTENT-PACK',
         version: 3,
-        appVersion: '6.0.0',
+        appVersion: '6.0.1',
         exportedAt: new Date().toISOString(),
         settings: currentSettings,
         story: currentStory,
