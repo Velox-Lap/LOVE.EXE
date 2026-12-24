@@ -85,9 +85,11 @@ export default function App() {
             const normalizedRemoteAnswers = remote.answers.map((item) => ({ ...item, id: item.profileId + ':' + item.questionId }));
             const answerMap = new Map([...normalizedRemoteAnswers, ...localAnswers].map((item) => [item.id, item]));
             mergedAnswers = [...answerMap.values()];
-            await Promise.all(mergedProfiles.map((item) => syncProfile(item, ownerId)));
-            await Promise.all(mergedMemories.filter((item) => item.profileId || mergedProfiles[0]).map((item) => syncMemory(item, ownerId, item.profileId ?? mergedProfiles[0].id)));
-            await Promise.all(mergedAnswers.filter((item) => mergedProfiles.some((profile) => profile.id === item.profileId)).map((item) => syncAnswer(item, ownerId)));
+            // Only push records loaded from this browser's local store. Remote paired-player
+            // records are read-only and must never be re-upserted under the current owner.
+            await Promise.all(localProfiles.map((item) => syncProfile(item, ownerId)));
+            await Promise.all(localMemories.filter((item) => item.profileId || localProfiles[0]).map((item) => syncMemory(item, ownerId, item.profileId ?? localProfiles[0].id)));
+            await Promise.all(localAnswers.filter((item) => localProfiles.some((profile) => profile.id === item.profileId)).map((item) => syncAnswer(item, ownerId)));
           }
         } catch {
           if (mounted) { setCloudUserId(null); setCloudStatus('offline'); }
