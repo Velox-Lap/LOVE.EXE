@@ -179,6 +179,7 @@ export default function App() {
   const sharedMemories = memories.filter((memory) => memory.visibility === 'shared' && memory.profileId !== activeProfile?.id && profiles.some((profile) => profile.id === memory.profileId && profile.ownerId && profile.ownerId !== cloudUserId));
   const activeAssets = assets.filter((asset) => asset.profileId === activeProfile?.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
   const activeVirtualFiles = virtualFiles.filter((file) => file.profileId === activeProfile?.id).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
+  const activeAnswers = answers.filter((answer) => answer.profileId === activeProfile?.id);
   const localProfiles = profiles.filter((profile) => !profile.ownerId || profile.ownerId === cloudUserId);
   const databaseTables = [
     { id: 'profiles', label: 'player_profiles', rows: localProfiles.map(({ id, displayName, avatar, createdAt }) => ({ id, displayName, avatar, createdAt })) },
@@ -196,7 +197,6 @@ export default function App() {
     { label: 'MEDIA CATALOG', value: Math.min(100, activeAssets.length * 10) },
     { label: 'VIRTUAL FILES', value: Math.min(100, activeVirtualFiles.length * 12) }
   ];
-  const activeAnswers = answers.filter((answer) => answer.profileId === activeProfile?.id);
   const timelineItems = [
     ...activeMemories.map((memory) => ({ id: memory.id, kind: 'memory' as const, title: memory.title, detail: memory.body, createdAt: memory.createdAt })),
     ...activeAssets.map((asset) => ({ id: asset.id, kind: 'asset' as const, title: asset.name, detail: asset.mimeType, createdAt: asset.createdAt }))
