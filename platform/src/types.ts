@@ -11,6 +11,7 @@ export type MemoryRecord = {
   body: string;
   category: string;
   visibility: 'private' | 'shared';
+  profileId?: string;
   createdAt: string;
 };
 
