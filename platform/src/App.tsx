@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
-import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncMemory, syncProfile } from './lib/cloud';
-import type { AppId, MemoryRecord, PlayerProfile } from './types';
+import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile } from './lib/cloud';
+import type { AppId, MemoryRecord, PlayerProfile, QuestionAnswer } from './types';
+import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 
 const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'overview', label: 'System Overview', icon: '◈', hint: 'Your digital world at a glance' },
@@ -30,6 +31,11 @@ export default function App() {
   const [profiles, setProfiles] = useState<PlayerProfile[]>([]);
   const [activeProfile, setActiveProfile] = useState<PlayerProfile | null>(null);
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
+  const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
+  const [questionCategory, setQuestionCategory] = useState<string>('All');
+  const [selectedQuestionId, setSelectedQuestionId] = useState(QUESTION_BANK[0].id);
+  const [answerDraft, setAnswerDraft] = useState('');
+  const [answerVisibility, setAnswerVisibility] = useState<'private' | 'shared'>('private');
   const [activeApp, setActiveApp] = useState<AppId>('overview');
   const [booted, setBooted] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -47,11 +53,12 @@ export default function App() {
     let mounted = true;
     async function initialize() {
       try {
-        const [localProfiles, localMemories, activeId] = await Promise.all([
-          storage.listProfiles(), storage.listMemories(), storage.getActiveProfile()
+        const [localProfiles, localMemories, localAnswers, activeId] = await Promise.all([
+          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile()
         ]);
         let mergedProfiles = localProfiles;
         let mergedMemories = localMemories;
+        let mergedAnswers = localAnswers;
         try {
           const ownerId = await connectCloud();
           if (ownerId) {
@@ -63,12 +70,16 @@ export default function App() {
             const memoryMap = new Map([...remote.memories, ...localMemories].map((item) => [item.id, item]));
             mergedProfiles = [...profileMap.values()];
             mergedMemories = [...memoryMap.values()];
+            const answerMap = new Map([...remote.answers, ...localAnswers].map((item) => [item.id, item]));
+            mergedAnswers = [...answerMap.values()];
             await Promise.all([
               ...mergedProfiles.map((item) => storage.saveProfile(item)),
-              ...mergedMemories.map((item) => storage.saveMemory(item))
+              ...mergedMemories.map((item) => storage.saveMemory(item)),
+              ...mergedAnswers.map((item) => storage.saveAnswer(item))
             ]);
             await Promise.all(mergedProfiles.map((item) => syncProfile(item, ownerId)));
             await Promise.all(mergedMemories.filter((item) => item.profileId || mergedProfiles[0]).map((item) => syncMemory(item, ownerId, item.profileId ?? mergedProfiles[0].id)));
+            await Promise.all(mergedAnswers.filter((item) => mergedProfiles.some((profile) => profile.id === item.profileId)).map((item) => syncAnswer(item, ownerId)));
           }
         } catch {
           if (mounted) { setCloudUserId(null); setCloudStatus('offline'); }
@@ -76,6 +87,7 @@ export default function App() {
         if (!mounted) return;
         setProfiles(mergedProfiles);
         setMemories(mergedMemories.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        setAnswers(mergedAnswers);
         setActiveProfile(mergedProfiles.find((profile) => profile.id === activeId) ?? null);
       } catch {
         if (mounted) setToast('Local database is unavailable. Use a modern browser with site storage enabled.');
@@ -88,6 +100,14 @@ export default function App() {
   }, []);
 
   const dailyQuestion = useMemo(() => DAILY_QUESTIONS[new Date().getDate() % DAILY_QUESTIONS.length], []);
+  const visibleQuestions = useMemo(() => QUESTION_BANK.filter((question) => questionCategory === 'All' || question.category === questionCategory), [questionCategory]);
+  const selectedQuestion = QUESTION_BANK.find((question) => question.id === selectedQuestionId) ?? QUESTION_BANK[0];
+  const activeAnswer = answers.find((answer) => answer.profileId === activeProfile?.id && answer.questionId === selectedQuestion.id);
+  useEffect(() => {
+    setAnswerDraft(activeAnswer?.answer ?? '');
+    setAnswerVisibility(activeAnswer?.visibility ?? 'private');
+  }, [activeAnswer?.id, activeProfile?.id, selectedQuestion.id]);
+
   const showToast = (message: string) => {
     setToast(message);
     window.setTimeout(() => setToast(''), 2800);
@@ -141,6 +161,26 @@ export default function App() {
     setMemoryTitle('');
     setMemoryBody('');
     showToast('Memory saved on this device.');
+  }
+
+  async function saveQuestionAnswer(event: FormEvent) {
+    event.preventDefault();
+    if (!activeProfile || !selectedQuestion || !answerDraft.trim()) return;
+    const answer: QuestionAnswer = {
+      id: activeProfile.id + ':' + selectedQuestion.id,
+      profileId: activeProfile.id,
+      questionId: selectedQuestion.id,
+      answer: answerDraft.trim().slice(0, 1200),
+      visibility: answerVisibility,
+      updatedAt: new Date().toISOString()
+    };
+    await storage.saveAnswer(answer);
+    setAnswers((current) => [...current.filter((item) => item.id !== answer.id), answer]);
+    if (cloudUserId) {
+      try { await syncAnswer(answer, cloudUserId); }
+      catch { showToast('Answer saved locally. Cloud sync is temporarily unavailable.'); return; }
+    }
+    showToast('Answer saved for ' + activeProfile.displayName + '.');
   }
 
   async function removeMemory(id: string) {
@@ -245,7 +285,18 @@ export default function App() {
           <div className="memory-feed"><div className="panel-heading">ARCHIVE INDEX <span>{memories.length} RECORDS</span></div>{memories.length === 0 ? <div className="empty-state"><span>▧</span><strong>NO MEMORIES INDEXED</strong><p>Create the first record using the panel.</p></div> : memories.map((memory) => <article className="memory-card" key={memory.id}><div className="memory-meta"><span>{memory.category.toUpperCase()}</span><span>{new Date(memory.createdAt).toLocaleDateString()}</span></div><h3>{memory.title}</h3><p>{memory.body}</p><div className="memory-actions"><span>{memory.visibility.toUpperCase()}</span><button onClick={() => void removeMemory(memory.id)}>DELETE</button></div></article>)}</div>
         </section>}
 
-        {activeApp === 'questions' && <section className="question-bank"><article className="question-feature"><div className="hero-kicker">DAILY TRANSMISSION / ROTATING PROMPT</div><h2>{dailyQuestion}</h2><p>Question Bank is being built as a private preference and discovery system. Answers will be stored per player and sharing will always be optional.</p><div className="question-tags"><span>PERSONALITY</span><span>OPEN RESPONSE</span><span>OPTIONAL</span></div></article><article className="editor-panel"><div className="panel-heading">QUESTION SYSTEM STATUS</div><div className="stat-row"><span>PLANNED QUESTION LIBRARY</span><strong>200+</strong></div><div className="stat-row"><span>ANSWER FORMATS</span><strong>5</strong></div><div className="stat-row"><span>PRIVATE BY DEFAULT</span><strong>YES</strong></div><p className="privacy-note">This preview shows the daily prompt only. The full categorized question engine is scheduled for Phase 2.</p></article></section>}
+        {activeApp === 'questions' && <section className="question-system">
+          <div className="question-toolbar"><div><div className="eyebrow">QUESTION DATABASE / {QUESTION_BANK.length} PROMPTS</div><h2>Discover each other.</h2><p>Answer as the active player. Your answers stay private unless you explicitly mark them as shared.</p></div><div className="question-progress"><strong>{answers.filter((item) => item.profileId === activeProfile?.id).length}</strong><span>ANSWERED BY {activeProfile?.displayName.toUpperCase()}</span></div></div>
+          <div className="category-strip"><button className={questionCategory === 'All' ? 'selected' : ''} onClick={() => setQuestionCategory('All')}>ALL</button>{QUESTION_CATEGORIES.map((category) => <button key={category} className={questionCategory === category ? 'selected' : ''} onClick={() => setQuestionCategory(category)}>{category.toUpperCase()}</button>)}</div>
+          <div className="question-workspace">
+            <aside className="question-index"><div className="panel-heading">PROMPT INDEX <span>{visibleQuestions.length} ITEMS</span></div>{visibleQuestions.map((question) => <button key={question.id} className={'question-index-item ' + (selectedQuestion.id === question.id ? 'selected' : '')} onClick={() => setSelectedQuestionId(question.id)}><span>{question.category}</span><strong>{question.prompt}</strong>{answers.some((item) => item.profileId === activeProfile?.id && item.questionId === question.id) && <i>✓</i>}</button>)}</aside>
+            <div className="question-detail">
+              <article className="question-feature"><div className="hero-kicker">{selectedQuestion.category.toUpperCase()} / {selectedQuestion.id.toUpperCase()}</div><h2>{selectedQuestion.prompt}</h2><p>There is no correct answer. Write as much or as little as you want.</p></article>
+              <form className="editor-panel answer-editor" onSubmit={saveQuestionAnswer}><div className="panel-heading">PLAYER RESPONSE <span>{activeProfile?.displayName.toUpperCase()}</span></div><textarea value={answerDraft} onChange={(event) => setAnswerDraft(event.target.value)} rows={5} maxLength={1200} placeholder="Your answer..." required /><label htmlFor="answer-visibility">WHO CAN SEE THIS ANSWER?</label><select id="answer-visibility" value={answerVisibility} onChange={(event) => setAnswerVisibility(event.target.value as 'private' | 'shared')}><option value="private">Private — only this player</option><option value="shared">Shared — eligible for comparison</option></select><button className="primary-button" type="submit">SAVE ANSWER ↗</button></form>
+              <article className="comparison-panel"><div className="panel-heading">TWO-PLAYER COMPARISON <span>OPT-IN ONLY</span></div>{profiles.length < 2 ? <p>Create the second local player profile to compare answers.</p> : profiles.map((profile) => { const response = answers.find((item) => item.profileId === profile.id && item.questionId === selectedQuestion.id); return <div className="comparison-row" key={profile.id}><strong>{profile.avatar} {profile.displayName}</strong><p>{response?.visibility === 'shared' ? response.answer : response ? 'This answer is private.' : 'Not answered yet.'}</p></div>; })}<p className="privacy-note">Answers marked private are never displayed here. Shared answers are shown only after each player chooses to share.</p></article>
+            </div>
+          </div>
+        </section>}
 
         {activeApp === 'games' && <section className="games-grid"><article className="game-card"><div className="game-icon">⌗</div><div className="eyebrow">LOGIC / 001</div><h2>Signal Sequence</h2><p>Remember a short sequence and repeat it. This first platform slice includes a small playable logic prompt.</p><button onClick={() => showToast('Mini-game runtime is scheduled for Phase 4.')}>INITIALIZE GAME ↗</button></article><article className="game-card"><div className="game-icon">⌘</div><div className="eyebrow">TECH LAB / 002</div><h2>Cybersecurity Lab</h2><p>Analyze synthetic event logs and find anomalies. All challenges use fictional training data.</p><button onClick={() => showToast('Synthetic lab scenarios are scheduled for Phase 4.')}>OPEN SAFE LAB ↗</button></article><article className="game-card"><div className="game-icon">⟲</div><div className="eyebrow">CO-OP / 003</div><h2>Two-player missions</h2><p>Cooperative puzzles and shared-world actions will arrive with cloud pairing and multiplayer.</p><button onClick={() => showToast('Co-op is scheduled after pairing and authorization are ready.')}>VIEW MISSION LOG ↗</button></article></section>}
 
