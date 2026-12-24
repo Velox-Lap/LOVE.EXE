@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
+import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncMemory, syncProfile } from './lib/cloud';
 import type { AppId, MemoryRecord, PlayerProfile } from './types';
 
 const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
@@ -39,16 +40,51 @@ export default function App() {
   const [terminalInput, setTerminalInput] = useState('');
   const [terminalLines, setTerminalLines] = useState<string[]>(['LOVE.EXE PLATFORM SHELL 0.1.0', 'Type help to list available commands.']);
   const [toast, setToast] = useState('');
+  const [cloudUserId, setCloudUserId] = useState<string | null>(null);
+  const [cloudStatus, setCloudStatus] = useState<'connecting' | 'connected' | 'offline'>(cloudEnabled ? 'connecting' : 'offline');
 
   useEffect(() => {
-    Promise.all([storage.listProfiles(), storage.listMemories(), storage.getActiveProfile()])
-      .then(([savedProfiles, savedMemories, activeId]) => {
-        setProfiles(savedProfiles);
-        setMemories(savedMemories.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
-        setActiveProfile(savedProfiles.find((profile) => profile.id === activeId) ?? null);
-      })
-      .catch(() => setToast('Local database is unavailable. Use a modern browser with site storage enabled.'))
-      .finally(() => setLoading(false));
+    let mounted = true;
+    async function initialize() {
+      try {
+        const [localProfiles, localMemories, activeId] = await Promise.all([
+          storage.listProfiles(), storage.listMemories(), storage.getActiveProfile()
+        ]);
+        let mergedProfiles = localProfiles;
+        let mergedMemories = localMemories;
+        try {
+          const ownerId = await connectCloud();
+          if (ownerId) {
+            if (!mounted) return;
+            setCloudUserId(ownerId);
+            setCloudStatus('connected');
+            const remote = await loadCloudData();
+            const profileMap = new Map([...remote.profiles, ...localProfiles].map((item) => [item.id, item]));
+            const memoryMap = new Map([...remote.memories, ...localMemories].map((item) => [item.id, item]));
+            mergedProfiles = [...profileMap.values()];
+            mergedMemories = [...memoryMap.values()];
+            await Promise.all([
+              ...mergedProfiles.map((item) => storage.saveProfile(item)),
+              ...mergedMemories.map((item) => storage.saveMemory(item))
+            ]);
+            await Promise.all(mergedProfiles.map((item) => syncProfile(item, ownerId)));
+            await Promise.all(mergedMemories.map((item) => syncMemory(item, ownerId, mergedProfiles[0]?.id ?? item.id)));
+          }
+        } catch {
+          if (mounted) setCloudStatus('offline');
+        }
+        if (!mounted) return;
+        setProfiles(mergedProfiles);
+        setMemories(mergedMemories.sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+        setActiveProfile(mergedProfiles.find((profile) => profile.id === activeId) ?? null);
+      } catch {
+        if (mounted) setToast('Local database is unavailable. Use a modern browser with site storage enabled.');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    }
+    void initialize();
+    return () => { mounted = false; };
   }, []);
 
   const dailyQuestion = useMemo(() => DAILY_QUESTIONS[new Date().getDate() % DAILY_QUESTIONS.length], []);
@@ -68,6 +104,10 @@ export default function App() {
     const profile = makeProfile(name, profiles.length === 0 ? '✦' : '♡');
     await storage.saveProfile(profile);
     await storage.setActiveProfile(profile.id);
+    if (cloudUserId) {
+      try { await syncProfile(profile, cloudUserId); }
+      catch { showToast('Saved locally. Cloud sync will retry when available.'); }
+    }
     setProfiles((current) => [...current, profile]);
     setActiveProfile(profile);
     setProfileName('');
@@ -92,6 +132,10 @@ export default function App() {
       createdAt: new Date().toISOString()
     };
     await storage.saveMemory(memory);
+    if (cloudUserId && activeProfile) {
+      try { await syncMemory(memory, cloudUserId, activeProfile.id); }
+      catch { showToast('Memory saved locally. Cloud sync is temporarily unavailable.'); }
+    }
     setMemories((current) => [memory, ...current]);
     setMemoryTitle('');
     setMemoryBody('');
@@ -100,6 +144,10 @@ export default function App() {
 
   async function removeMemory(id: string) {
     await storage.deleteMemory(id);
+    if (cloudUserId) {
+      try { await removeCloudMemory(id); }
+      catch { showToast('Deleted locally. Cloud copy could not be removed yet.'); }
+    }
     setMemories((current) => current.filter((item) => item.id !== id));
     showToast('Memory deleted from this device.');
   }
@@ -169,7 +217,7 @@ export default function App() {
       <div className="ambient ambient-one" /><div className="ambient ambient-two" />
       <header className="topbar">
         <div className="brand"><span className="brand-mark">L</span><strong>LOVE.EXE</strong><span className="divider">/</span><span className="muted">DIGITAL WORLD</span></div>
-        <div className="top-status"><span className="status-dot" /> LOCAL CORE ONLINE <span className="separator">·</span> CLOUD NOT CONNECTED</div>
+        <div className="top-status"><span className="status-dot" /> LOCAL CORE ONLINE <span className="separator">·</span> CLOUD {cloudStatus.toUpperCase()}</div>
         <div className="top-user"><span>{activeProfile?.avatar}</span>{activeProfile?.displayName}<button title="Switch player" onClick={() => setBooted(false)}>⇄</button></div>
       </header>
 
@@ -186,7 +234,7 @@ export default function App() {
 
         {activeApp === 'overview' && <section className="overview-grid">
           <article className="hero-panel"><div className="hero-kicker">SYSTEM MESSAGE / 001</div><div className="hero-title">A world that<br /><em>belongs to its players.</em></div><p>Start with a memory, discover a question, or explore the tools. The world saves locally on this device.</p><div className="hero-footer"><span>LOCAL-FIRST ARCHITECTURE</span><span>BUILD 0.1.0</span></div><div className="hero-orbit orbit-a" /><div className="hero-orbit orbit-b" /></article>
-          <article className="stat-panel"><div className="panel-heading">LOCAL SYSTEM STATUS <span>LIVE</span></div><div className="stat-row"><span>PLAYER PROFILES</span><strong>{profiles.length} / 2</strong></div><div className="stat-row"><span>MEMORY RECORDS</span><strong>{memories.length}</strong></div><div className="stat-row"><span>CLOUD SYNC</span><strong className="warning">PENDING</strong></div><div className="stat-row"><span>IDENTITY MODE</span><strong>GUEST</strong></div></article>
+          <article className="stat-panel"><div className="panel-heading">LOCAL SYSTEM STATUS <span>LIVE</span></div><div className="stat-row"><span>PLAYER PROFILES</span><strong>{profiles.length} / 2</strong></div><div className="stat-row"><span>MEMORY RECORDS</span><strong>{memories.length}</strong></div><div className="stat-row"><span>CLOUD SYNC</span><strong className={cloudStatus === 'connected' ? '' : 'warning'}>{cloudStatus.toUpperCase()}</strong></div><div className="stat-row"><span>IDENTITY MODE</span><strong>GUEST</strong></div></article>
           <article className="question-panel"><div className="panel-heading">DAILY TRANSMISSION <span>Q / {new Date().getDate()}</span></div><p>{dailyQuestion}</p><button onClick={() => setActiveApp('questions')}>OPEN QUESTION BANK ↗</button></article>
           <article className="quick-panel"><div className="panel-heading">QUICK ACCESS</div><div className="quick-actions"><button onClick={() => setActiveApp('memories')}>＋ NEW MEMORY</button><button onClick={() => setActiveApp('games')}>⌘ OPEN ARCADE</button><button onClick={() => setActiveApp('terminal')}> &gt;_ TERMINAL</button></div></article>
         </section>}
