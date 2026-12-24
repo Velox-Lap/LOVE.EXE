@@ -13,10 +13,10 @@ describe('LOVE.EXE question bank', () => {
   });
 
   it('provides supported response types and valid options', () => {
-    const allowed = new Set(['text', 'single_choice', 'multi_choice', 'scale', 'ranking']);
+    const allowed = new Set(['text', 'single_choice', 'multi_choice', 'image_choice', 'scale', 'ranking']);
     for (const question of QUESTION_BANK) {
       expect(allowed.has(question.type)).toBe(true);
-      if (['single_choice', 'multi_choice', 'ranking'].includes(question.type)) {
+      if (['single_choice', 'multi_choice', 'image_choice', 'ranking'].includes(question.type)) {
         expect((question.options?.length ?? 0)).toBeGreaterThan(1);
       }
       if (question.type === 'scale') {
