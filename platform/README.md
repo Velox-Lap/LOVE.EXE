@@ -26,12 +26,13 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - IndexedDB persistence for profiles, written memories, question answers and local media.
 - Supabase anonymous authentication and cloud sync when configured and enabled.
 - 200 categorized prompts across ten categories.
-- Free-text, single-choice, multi-choice, scale and ranking answer controls.
+- Free-text, single-choice, multi-choice, visual image-choice, scale and ranking answer controls.
 - Private-by-default question answers and memories, with explicit shared visibility.
 - One-time, high-entropy invite tokens for two-account pairing; the database stores only token hashes.
 - Server-enforced RLS for paired-player shared reads; private records remain owner-only and shared records are read-only to the other account.
 - Local media gallery for image and audio files, capped at 50 files per profile and 15 MB per file.
 - Chronological memory timeline combining written memories and local media.
+- Virtual File Manager with per-player TXT/JSON create, edit, save and delete operations in an isolated IndexedDB filesystem.
 - Progression achievements that unlock from saved activity without streak penalties.
 - Playable Signal Sequence logic challenge and a synthetic cybersecurity log-analysis challenge.
 - App-scoped terminal interface; no OS shell, device filesystem access or real third-party network scanning.
@@ -57,5 +58,6 @@ Automated tests cover question-bank integrity, supported answer schemas, sequenc
 - Account recovery, unpairing, and identity transfer.
 - Realtime co-op world, chat and synchronized multiplayer.
 - Full 2D pixel RPG, world maps, NPC dialogue and quest runtime.
+- Full code IDE with sandbox execution, database query console, simulated system monitor, and additional virtual desktop utilities.
 - Real AI integrations or external notifications.
 - Export/import and backup tooling.
