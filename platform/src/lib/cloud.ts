@@ -1,0 +1,65 @@
+import { createClient } from '@supabase/supabase-js';
+import type { MemoryRecord, PlayerProfile } from '../types';
+
+const url = import.meta.env.VITE_SUPABASE_URL;
+const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+export const cloudEnabled = Boolean(url && publishableKey);
+const supabase = cloudEnabled ? createClient(url, publishableKey, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+}) : null;
+
+export async function connectCloud(): Promise<string | null> {
+  if (!supabase) return null;
+  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (sessionData.session?.user) return sessionData.session.user.id;
+
+  const { data, error } = await supabase.auth.signInAnonymously();
+  if (error) throw error;
+  return data.user?.id ?? null;
+}
+
+export async function loadCloudData(): Promise<{ profiles: PlayerProfile[]; memories: MemoryRecord[] }> {
+  if (!supabase) return { profiles: [], memories: [] };
+  const [profilesResult, memoriesResult] = await Promise.all([
+    supabase.from('player_profiles').select('id,display_name,avatar_key,created_at').order('created_at'),
+    supabase.from('memories').select('id,title,body,category,visibility,created_at').order('created_at', { ascending: false })
+  ]);
+  if (profilesResult.error) throw profilesResult.error;
+  if (memoriesResult.error) throw memoriesResult.error;
+  return {
+    profiles: (profilesResult.data ?? []).map((row) => ({
+      id: row.id, displayName: row.display_name, avatar: row.avatar_key, createdAt: row.created_at
+    })),
+    memories: (memoriesResult.data ?? []).map((row) => ({
+      id: row.id, title: row.title, body: row.body, category: row.category,
+      visibility: row.visibility, createdAt: row.created_at
+    }))
+  };
+}
+
+export async function syncProfile(profile: PlayerProfile, ownerId: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('player_profiles').upsert({
+    id: profile.id, owner_id: ownerId, display_name: profile.displayName,
+    avatar_key: profile.avatar, created_at: profile.createdAt
+  });
+  if (error) throw error;
+}
+
+export async function syncMemory(memory: MemoryRecord, ownerId: string, profileId: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('memories').upsert({
+    id: memory.id, owner_id: ownerId, profile_id: profileId, title: memory.title,
+    body: memory.body, category: memory.category, visibility: memory.visibility,
+    created_at: memory.createdAt
+  });
+  if (error) throw error;
+}
+
+export async function removeCloudMemory(id: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('memories').delete().eq('id', id);
+  if (error) throw error;
+}
