@@ -1,14 +1,15 @@
-import type { MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer } from '../types';
+import type { MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile } from '../types';
 
 const DB_NAME = 'love-exe-platform';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 const PROFILE_STORE = 'profiles';
 const MEMORY_STORE = 'memories';
 const META_STORE = 'meta';
 const ANSWER_STORE = 'answers';
 const ASSET_STORE = 'assets';
+const FILE_STORE = 'virtual-files';
 
-type StoreName = typeof PROFILE_STORE | typeof MEMORY_STORE | typeof META_STORE | typeof ANSWER_STORE | typeof ASSET_STORE;
+type StoreName = typeof PROFILE_STORE | typeof MEMORY_STORE | typeof META_STORE | typeof ANSWER_STORE | typeof ASSET_STORE | typeof FILE_STORE;
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -24,6 +25,7 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(META_STORE)) db.createObjectStore(META_STORE, { keyPath: 'key' });
       if (!db.objectStoreNames.contains(ANSWER_STORE)) db.createObjectStore(ANSWER_STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(ASSET_STORE)) db.createObjectStore(ASSET_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(FILE_STORE)) db.createObjectStore(FILE_STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Could not open local database.'));
@@ -52,6 +54,9 @@ export const storage = {
   listAssets: () => requestValue<MediaAsset[]>(ASSET_STORE, 'readonly', (store) => store.getAll()),
   saveAsset: (asset: MediaAsset) => requestValue<IDBValidKey>(ASSET_STORE, 'readwrite', (store) => store.put(asset)),
   deleteAsset: (id: string) => requestValue<undefined>(ASSET_STORE, 'readwrite', (store) => store.delete(id)),
+  listVirtualFiles: () => requestValue<VirtualFile[]>(FILE_STORE, 'readonly', (store) => store.getAll()),
+  saveVirtualFile: (file: VirtualFile) => requestValue<IDBValidKey>(FILE_STORE, 'readwrite', (store) => store.put(file)),
+  deleteVirtualFile: (id: string) => requestValue<undefined>(FILE_STORE, 'readwrite', (store) => store.delete(id)),
   saveAnswer: (answer: QuestionAnswer) => requestValue<IDBValidKey>(ANSWER_STORE, 'readwrite', (store) => store.put(answer)),
   getActiveProfile: async () => {
     const result = await requestValue<{ key: string; value: string } | undefined>(META_STORE, 'readonly', (store) => store.get('active-profile'));
