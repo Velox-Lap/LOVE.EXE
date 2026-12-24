@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
 import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite } from './lib/cloud';
-import type { AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
+import type { AchievementRecord, AppId, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
 import { stepWorld } from './lib/worldLogic';
@@ -73,6 +73,7 @@ export default function App() {
   const [memories, setMemories] = useState<MemoryRecord[]>([]);
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [virtualFiles, setVirtualFiles] = useState<VirtualFile[]>([]);
+  const [achievementRecords, setAchievementRecords] = useState<AchievementRecord[]>([]);
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const [fileNameDraft, setFileNameDraft] = useState('untitled.txt');
   const [fileContentDraft, setFileContentDraft] = useState('');
@@ -116,8 +117,8 @@ export default function App() {
     let mounted = true;
     async function initialize() {
       try {
-        const [localProfiles, localMemories, localAnswers, activeId, localAssets, localVirtualFiles] = await Promise.all([
-          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile(), storage.listAssets(), storage.listVirtualFiles()
+        const [localProfiles, localMemories, localAnswers, activeId, localAssets, localVirtualFiles, localAchievements] = await Promise.all([
+          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile(), storage.listAssets(), storage.listVirtualFiles(), storage.listAchievements()
         ]);
         let mergedProfiles = localProfiles;
         let mergedMemories = localMemories;
@@ -153,6 +154,7 @@ export default function App() {
         setAnswers(mergedAnswers);
         setAssets(localAssets);
         setVirtualFiles(localVirtualFiles);
+        setAchievementRecords(localAchievements);
         setActiveProfile(mergedProfiles.find((profile) => profile.id === activeId && !profile.ownerId) ?? mergedProfiles.find((profile) => !profile.ownerId) ?? null);
       } catch {
         if (mounted) setToast('Local database is unavailable. Use a modern browser with site storage enabled.');
@@ -215,17 +217,29 @@ export default function App() {
     ...activeMemories.map((memory) => ({ id: memory.id, kind: 'memory' as const, title: memory.title, detail: memory.body, createdAt: memory.createdAt })),
     ...activeAssets.map((asset) => ({ id: asset.id, kind: 'asset' as const, title: asset.name, detail: asset.mimeType, createdAt: asset.createdAt }))
   ].sort((x, y) => y.createdAt.localeCompare(x.createdAt));
-  const unlockedAchievements = [
-    { id: 'first-profile', title: 'First Boot', detail: 'Create your first player profile.', unlocked: profiles.some((profile) => !profile.ownerId || profile.ownerId === cloudUserId) },
-    { id: 'first-memory', title: 'Memory Fragment', detail: 'Save your first written memory.', unlocked: activeMemories.length >= 1 },
-    { id: 'five-memories', title: 'Archive Keeper', detail: 'Collect five written memories.', unlocked: activeMemories.length >= 5 },
-    { id: 'first-answer', title: 'Curious Mind', detail: 'Answer your first question.', unlocked: activeAnswers.length >= 1 },
-    { id: 'ten-answers', title: 'Signal Explorer', detail: 'Answer ten questions.', unlocked: activeAnswers.length >= 10 },
-    { id: 'twenty-five-answers', title: 'Deep Connection', detail: 'Answer twenty-five questions.', unlocked: activeAnswers.length >= 25 },
-    { id: 'first-photo', title: 'Visual Archive', detail: 'Add your first photo or audio file.', unlocked: activeAssets.length >= 1 },
-    { id: 'five-media', title: 'Curator', detail: 'Collect five media files.', unlocked: activeAssets.length >= 5 },
-    { id: 'paired', title: 'Two Signals', detail: 'Connect a second player account.', unlocked: pairStatus?.status === 'active' }
-  ];
+  const achievementCandidates = useMemo(() => [
+    { id: 'first-profile', title: 'First Boot', detail: 'Create your first player profile.', eligible: profiles.some((profile) => !profile.ownerId || profile.ownerId === cloudUserId) },
+    { id: 'first-memory', title: 'Memory Fragment', detail: 'Save your first written memory.', eligible: activeMemories.length >= 1 },
+    { id: 'five-memories', title: 'Archive Keeper', detail: 'Collect five written memories.', eligible: activeMemories.length >= 5 },
+    { id: 'first-answer', title: 'Curious Mind', detail: 'Answer your first question.', eligible: activeAnswers.length >= 1 },
+    { id: 'ten-answers', title: 'Signal Explorer', detail: 'Answer ten questions.', eligible: activeAnswers.length >= 10 },
+    { id: 'twenty-five-answers', title: 'Deep Connection', detail: 'Answer twenty-five questions.', eligible: activeAnswers.length >= 25 },
+    { id: 'first-photo', title: 'Visual Archive', detail: 'Add your first photo or audio file.', eligible: activeAssets.length >= 1 },
+    { id: 'five-media', title: 'Curator', detail: 'Collect five media files.', eligible: activeAssets.length >= 5 },
+    { id: 'paired', title: 'Two Signals', detail: 'Connect a second player account.', eligible: pairStatus?.status === 'active' }
+  ], [profiles, cloudUserId, activeMemories.length, activeAnswers.length, activeAssets.length, pairStatus?.status]);
+  const earnedAchievementIds = useMemo(() => new Set(achievementRecords.filter((record) => record.profileId === activeProfile?.id).map((record) => record.achievementId)), [achievementRecords, activeProfile?.id]);
+  const unlockedAchievements = useMemo(() => achievementCandidates.map(({ eligible, ...item }) => ({ ...item, unlocked: eligible || earnedAchievementIds.has(item.id) })), [achievementCandidates, earnedAchievementIds]);
+
+  useEffect(() => {
+    if (!activeProfile) return;
+    const newlyEarned = achievementCandidates.filter((item) => item.eligible && !earnedAchievementIds.has(item.id));
+    if (newlyEarned.length === 0) return;
+    const records = newlyEarned.map((item) => ({ id: activeProfile.id + ':' + item.id, profileId: activeProfile.id, achievementId: item.id, unlockedAt: new Date().toISOString() }));
+    setAchievementRecords((current) => [...current, ...records]);
+    void Promise.all(records.map((record) => storage.saveAchievement(record))).catch(() => showToast('Achievement unlocked, but local save failed.'));
+  }, [activeProfile?.id, achievementCandidates, earnedAchievementIds]);
+
   useEffect(() => {
     if (!visibleQuestions.some((question) => question.id === selectedQuestionId) && visibleQuestions[0]) setSelectedQuestionId(visibleQuestions[0].id);
   }, [visibleQuestions, selectedQuestionId]);
