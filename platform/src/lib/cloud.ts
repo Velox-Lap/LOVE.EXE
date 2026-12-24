@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { MemoryRecord, PlayerProfile } from '../types';
+import type { MemoryRecord, PlayerProfile, QuestionAnswer } from '../types';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -20,14 +20,16 @@ export async function connectCloud(): Promise<string | null> {
   return data.user?.id ?? null;
 }
 
-export async function loadCloudData(): Promise<{ profiles: PlayerProfile[]; memories: MemoryRecord[] }> {
-  if (!supabase) return { profiles: [], memories: [] };
-  const [profilesResult, memoriesResult] = await Promise.all([
+export async function loadCloudData(): Promise<{ profiles: PlayerProfile[]; memories: MemoryRecord[]; answers: QuestionAnswer[] }> {
+  if (!supabase) return { profiles: [], memories: [], answers: [] };
+  const [profilesResult, memoriesResult, answersResult] = await Promise.all([
     supabase.from('player_profiles').select('id,display_name,avatar_key,created_at').order('created_at'),
-    supabase.from('memories').select('id,profile_id,title,body,category,visibility,created_at').order('created_at', { ascending: false })
+    supabase.from('memories').select('id,profile_id,title,body,category,visibility,created_at').order('created_at', { ascending: false }),
+    supabase.from('question_answers').select('id,profile_id,question_id,answer,visibility,updated_at')
   ]);
   if (profilesResult.error) throw profilesResult.error;
   if (memoriesResult.error) throw memoriesResult.error;
+  if (answersResult.error) throw answersResult.error;
   return {
     profiles: (profilesResult.data ?? []).map((row) => ({
       id: row.id, displayName: row.display_name, avatar: row.avatar_key, createdAt: row.created_at
@@ -35,6 +37,11 @@ export async function loadCloudData(): Promise<{ profiles: PlayerProfile[]; memo
     memories: (memoriesResult.data ?? []).map((row) => ({
       id: row.id, title: row.title, body: row.body, category: row.category,
       visibility: row.visibility, profileId: row.profile_id, createdAt: row.created_at
+    })),
+    answers: (answersResult.data ?? []).map((row) => ({
+      id: row.id, profileId: row.profile_id, questionId: row.question_id,
+      answer: typeof row.answer === 'string' ? row.answer : JSON.stringify(row.answer),
+      visibility: row.visibility, updatedAt: row.updated_at
     }))
   };
 }
@@ -61,5 +68,15 @@ export async function syncMemory(memory: MemoryRecord, ownerId: string, profileI
 export async function removeCloudMemory(id: string): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.from('memories').delete().eq('id', id);
+  if (error) throw error;
+}
+
+export async function syncAnswer(answer: QuestionAnswer, ownerId: string): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('question_answers').upsert({
+    id: answer.id, owner_id: ownerId, profile_id: answer.profileId,
+    question_id: answer.questionId, answer: answer.answer,
+    visibility: answer.visibility, updated_at: answer.updatedAt
+  }, { onConflict: 'profile_id,question_id' });
   if (error) throw error;
 }
