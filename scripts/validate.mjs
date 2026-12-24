@@ -7,7 +7,43 @@ const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
 const fail = (message) => { console.error(`FAIL: ${message}`); process.exitCode = 1; };
 const pass = (message) => console.log(`PASS: ${message}`);
 
+const packageJson = JSON.parse(read('package.json'));
+if (!/^\\d+\\.\\d+\\.\\d+$/.test(packageJson.version)) {
+  fail(`Invalid package version: ${packageJson.version}`);
+}
+const [releaseMajor, releaseMinor, releasePatch] = packageJson.version.split('.');
+const displayVersion = `${releaseMajor}.${releaseMinor}`;
+const expectedBuild = releaseMajor.padStart(2, '0');
 const html = read('index.html');
+const pageTitle = html.match(/<title>(.*?)<\\/title>/i)?.[1] || '';
+if (!pageTitle.includes(`LOVE.EXE ${packageJson.version}`)) {
+  fail(`HTML title does not match package version ${packageJson.version}`);
+} else pass(`HTML title matches release ${packageJson.version}`);
+
+const visibleVersions = [...html.matchAll(/\\bVERSION\\s+(\\d+\\.\\d+)\\b/g)].map((match) => match[1]);
+if (!visibleVersions.length || visibleVersions.some((version) => version !== displayVersion)) {
+  fail(`Visible version labels must match ${displayVersion}; found: ${visibleVersions.join(', ') || 'none'}`);
+} else pass(`Visible version labels match ${displayVersion}`);
+
+if (!html.includes(`LOCAL-FIRST · BUILD ${expectedBuild}`)) {
+  fail(`Desktop widget build label must match BUILD ${expectedBuild}`);
+} else pass(`Desktop widget build label matches BUILD ${expectedBuild}`);
+
+const uiCss = read('ui-enhancements.css');
+if (!uiCss.startsWith(`/* LOVE.EXE ${displayVersion} —`)) {
+  fail(`UI enhancement stylesheet header must match release ${displayVersion}`);
+} else pass(`UI enhancement stylesheet header matches ${displayVersion}`);
+
+const swVersion = `love-exe-shell-v${releaseMajor}-${releaseMinor}-${releasePatch}`;
+const sw = read('service-worker.js');
+if (!sw.includes(`const CACHE_NAME = '${swVersion}';`)) {
+  fail(`Service Worker cache name must be ${swVersion}`);
+} else pass(`Service Worker cache is versioned for ${packageJson.version}`);
+
+for (const requiredPath of ['playwright.config.js', 'tests/quality.spec.js', 'scripts/serve.mjs']) {
+  if (!fs.existsSync(path.join(root, requiredPath))) fail(`Browser test file missing: ${requiredPath}`);
+  else pass(`Browser test file exists: ${requiredPath}`);
+}
 const ids = [...html.matchAll(/\bid=["']([^"']+)["']/g)].map((match) => match[1]);
 const duplicates = ids.filter((id, index) => ids.indexOf(id) !== index);
 if (duplicates.length) fail(`Duplicate HTML IDs: ${[...new Set(duplicates)].join(', ')}`);
@@ -56,7 +92,6 @@ for (const requirement of [
 const svgIcon = manifestIcons.find((entry) => entry.type === 'image/svg+xml');
 if (svgIcon && fs.existsSync(path.join(root, svgIcon.src))) pass('SVG manifest icon exists');
 
-const sw = read('service-worker.js');
 const shellBlock = sw.match(/const APP_SHELL = \[([\s\S]*?)\];/);
 if (!shellBlock) fail('Could not find APP_SHELL in service-worker.js');
 else {
@@ -76,7 +111,10 @@ for (const [file, marker] of [
   ['index.html','id="creatorLetterForm"'],
   ['index.html','href="creator-studio.css"'],
   ['app.js','version: 3'],
-  ['app.js','Memory card order updated.']
+  ['app.js',"appVersion: '6.0.1'"],
+  ['app.js','Memory card order updated.'],
+  ['index.html','VERSION 6.0'],
+  ['index.html','LOCAL-FIRST · BUILD 06']
 ]) {
   if (!read(file).includes(marker)) fail(`Required feature marker missing: ${marker}`);
   else pass(`Feature marker present: ${marker}`);
