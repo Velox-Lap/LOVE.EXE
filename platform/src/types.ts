@@ -16,11 +16,13 @@ export type MemoryRecord = {
   createdAt: string;
 };
 
+export type WorldProgress = { x: number; y: number; collected: string[]; questComplete: boolean };
+
 export type VirtualFile = { id: string; profileId: string; name: string; content: string; updatedAt: string };
 
 export type MediaAsset = { id: string; profileId: string; name: string; mimeType: string; size: number; createdAt: string; blob: Blob };
 
-export type AppId = 'overview' | 'memories' | 'gallery' | 'timeline' | 'files' | 'achievements' | 'questions' | 'games' | 'terminal' | 'settings';
+export type AppId = 'overview' | 'memories' | 'gallery' | 'timeline' | 'files' | 'world' | 'achievements' | 'questions' | 'games' | 'terminal' | 'settings';
 export type QuestionAnswer = {
   id: string;
   profileId: string;
