@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
 import type { AppId, MemoryRecord, PlayerProfile } from './types';
 
@@ -56,7 +57,7 @@ export default function App() {
     window.setTimeout(() => setToast(''), 2800);
   };
 
-  async function createProfile(event: React.FormEvent) {
+  async function createProfile(event: FormEvent) {
     event.preventDefault();
     const name = profileName.trim().slice(0, 32);
     if (!name) return;
