@@ -68,10 +68,10 @@ export default function App() {
               ...mergedMemories.map((item) => storage.saveMemory(item))
             ]);
             await Promise.all(mergedProfiles.map((item) => syncProfile(item, ownerId)));
-            await Promise.all(mergedMemories.map((item) => syncMemory(item, ownerId, item.profileId ?? mergedProfiles[0]?.id ?? item.id)));
+            await Promise.all(mergedMemories.filter((item) => item.profileId || mergedProfiles[0]).map((item) => syncMemory(item, ownerId, item.profileId ?? mergedProfiles[0].id)));
           }
         } catch {
-          if (mounted) setCloudStatus('offline');
+          if (mounted) { setCloudUserId(null); setCloudStatus('offline'); }
         }
         if (!mounted) return;
         setProfiles(mergedProfiles);
