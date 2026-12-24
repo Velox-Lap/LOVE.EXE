@@ -1,0 +1,10 @@
+revoke all on function public.are_couple_members(uuid,uuid) from anon, public;
+revoke all on function public.create_couple_invite(text) from anon, public;
+revoke all on function public.join_couple_invite(text) from anon, public;
+revoke all on function public.rotate_couple_invite(text) from anon, public;
+revoke all on function public.get_my_couple_status() from anon, public;
+grant execute on function public.are_couple_members(uuid,uuid) to authenticated;
+grant execute on function public.create_couple_invite(text) to authenticated;
+grant execute on function public.join_couple_invite(text) to authenticated;
+grant execute on function public.rotate_couple_invite(text) to authenticated;
+grant execute on function public.get_my_couple_status() to authenticated;
