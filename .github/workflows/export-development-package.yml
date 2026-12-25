@@ -13,10 +13,9 @@ jobs:
   package:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout exact source revision
+      - name: Checkout source revision
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
           fetch-depth: 1
           lfs: true
 
@@ -25,21 +24,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p package
-          # Copy the complete checked-out repository, including hidden project files.
-          # Exclude only Git internals, installed dependencies, the staging folder,
-          # and environment files that may contain credentials.
-          rsync -a \\
-            --exclude=".git/" \\
-            --exclude="node_modules/" \\
-            --exclude="package/" \\
-            --exclude=".env" \\
-            --exclude=".env.*" \\
+          rsync -a \
+            --exclude=".git/" \
+            --exclude="node_modules/" \
+            --exclude="package/" \
+            --exclude=".env" \
+            --exclude=".env.*" \
             ./ package/
 
+          mkdir -p package/platform
           cat > package/platform/.env.example <<'EOF'
           # Optional Supabase cloud configuration.
-          # Copy this file to .env.local and fill in your own project values.
-          # Leave blank to run the platform in local-first mode.
           VITE_SUPABASE_URL=
           VITE_SUPABASE_PUBLISHABLE_KEY=
           EOF
@@ -47,34 +42,29 @@ jobs:
           cat > package/DEVELOPMENT-PACKAGE.md <<'EOF'
           # LOVE.EXE Development Package
 
-          This package contains the complete checked-out repository workspace, including hidden configuration and project assets, at the exact commit recorded in PACKAGE-METADATA.txt. Credential-bearing environment files, Git internals, and installed node_modules directories are intentionally excluded.
+          Complete cross-platform source workspace at the commit recorded in PACKAGE-METADATA.txt. Hidden project configuration and assets are included. Git internals, node_modules, and credential-bearing environment files are excluded.
 
           ## Requirements
-          - Node.js 22 LTS (or a compatible current Node.js 22 release)
+          - Node.js 22 LTS
           - npm
-          - A modern browser
+          - Modern browser
 
           ## Main platform (React + Vite)
-          1. Open a terminal in the `platform` directory.
-          2. Copy `.env.example` to `.env.local`.
-          3. Optionally configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Keep private/service-role keys out of Vite environment files.
-          4. Run `npm install`.
-          5. Run `npm run dev` and open the local URL printed by Vite.
+          1. Open a terminal in the platform directory.
+          2. Copy .env.example to .env.local.
+          3. Optionally set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY. Never put service-role keys in Vite environment files.
+          4. Run npm install.
+          5. Run npm run dev and open the local URL.
 
           ## Verify and build
-          - `npm test`
-          - `npm run build`
-          - `npm run preview`
+          - npm test
+          - npm run build
+          - npm run preview
 
           ## Legacy static experience
-          The repository root contains the static birthday experience. Serve the root directory with a local HTTP server, for example `python -m http.server 8000`, then open `http://localhost:8000`.
+          Serve the repository root with a local HTTP server, e.g. python -m http.server 8000, then open http://localhost:8000.
 
-          ## Notes
-          - The ZIP includes all repository project files and assets, including hidden configuration files. It excludes Git internals, node_modules, and environment files that could contain secrets. Dependency manifests and lockfiles are included.
-          - Install dependencies separately with npm on each machine.
-          - Supabase cloud features require your own project configuration and enabled Anonymous Sign-In.
-          - Never commit credentials or Supabase service-role keys.
-          - This archive is a cross-platform source package, not a directly executable ZIP. Import it into an IDE that supports ZIP project import, or extract it into a workspace before running commands.
+          The ZIP is a source package, not an executable application. Import it into an IDE that supports ZIP import or extract it into a workspace. Install dependencies separately on each machine. Supabase cloud features require your own project configuration and Anonymous Sign-In to be enabled. Never commit credentials.
           EOF
 
           printf 'Repository: %s\nBranch: %s\nCommit: %s\nCreated UTC: %s\n' \
