@@ -1,4 +1,5 @@
-import type { AchievementRecord, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
+import type { AchievementRecord, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
+import { isValidDateOnly, isValidEventKind, isValidEventRecurrence } from './events';
 
 export type BackupData = {
   profiles: PlayerProfile[];
@@ -7,6 +8,7 @@ export type BackupData = {
   assets: MediaAsset[];
   virtualFiles: VirtualFile[];
   achievements: AchievementRecord[];
+  events: PersonalEvent[];
   worldProgress: Array<{ profileId: string; progress: WorldProgress }>;
   activeProfileId: string | null;
 };
@@ -78,6 +80,7 @@ export async function buildBackup(input: BackupData): Promise<string> {
       assets,
       virtualFiles: input.virtualFiles.filter((item) => localIds.has(item.profileId)),
       achievements: input.achievements.filter((item) => localIds.has(item.profileId)),
+      events: input.events.filter((item) => localIds.has(item.profileId)),
       worldProgress: input.worldProgress.filter((item) => localIds.has(item.profileId)),
       activeProfileId: input.activeProfileId && localIds.has(input.activeProfileId) ? input.activeProfileId : input.profiles[0].id
     }
@@ -212,15 +215,27 @@ export async function parseBackup(json: string, passphrase?: string): Promise<Ba
     if (!isString(item.id, 160) || !isString(item.achievementId, 128) || !isString(item.unlockedAt, 64)) throw new Error('Backup contains an invalid achievement record.');
     return item as unknown as AchievementRecord;
   });
+  const eventsInput = Array.isArray(data.events) ? data.events as unknown[] : [];
+  const events = eventsInput.map((entry) => {
+    const item = requireOwnedProfile(entry);
+    if (!isString(item.id, 128) || !isString(item.title, 80) || !isValidEventKind(item.kind) || !isValidDateOnly(item.date)
+      || !isValidEventRecurrence(item.recurrence) || typeof item.reminderEnabled !== 'boolean'
+      || (item.lastReminderDate !== undefined && item.lastReminderDate !== null && !isValidDateOnly(item.lastReminderDate))
+      || !isString(item.createdAt, 64) || !isString(item.updatedAt, 64)) {
+      throw new Error('Backup contains an invalid event record.');
+    }
+    return item as unknown as PersonalEvent;
+  });
   const worldProgress = (data.worldProgress as unknown[]).map((entry) => {
     if (!isRecord(entry) || !isString(entry.profileId, 128) || !profileIds.has(entry.profileId) || !isRecord(entry.progress)) throw new Error('Backup contains invalid world progress.');
     const progress = entry.progress;
     if (!Number.isInteger(progress.x) || Number(progress.x) < 0 || Number(progress.x) > 11 || !Number.isInteger(progress.y) || Number(progress.y) < 0 || Number(progress.y) > 7 || !Array.isArray(progress.collected) || progress.collected.some((id) => !isString(id, 64)) || typeof progress.questComplete !== 'boolean') throw new Error('Backup contains invalid world progress.');
     return { profileId: entry.profileId, progress: progress as unknown as WorldProgress };
   });
-  if (memories.length > 2000 || answers.length > 2000 || virtualFiles.length > 200 || achievements.length > 100 || worldProgress.length > 2) throw new Error('Backup exceeds a supported record limit.');
+  if (memories.length > 2000 || answers.length > 2000 || virtualFiles.length > 200 || achievements.length > 100 || events.length > 500 || worldProgress.length > 2) throw new Error('Backup exceeds a supported record limit.');
   for (const id of profileIds) {
     if (virtualFiles.filter((file) => file.profileId === id).length > 100) throw new Error('A player exceeds the 100-file workspace limit.');
+    if (events.filter((event) => event.profileId === id).length > 100) throw new Error('A player exceeds the 100-event limit.');
   }
   const assets: MediaAsset[] = [];
   let mediaBytes = 0;
@@ -247,6 +262,7 @@ export async function parseBackup(json: string, passphrase?: string): Promise<Ba
     assets,
     virtualFiles,
     achievements,
+    events,
     worldProgress,
     activeProfileId: activeProfileId as string | null
   };
