@@ -12,6 +12,7 @@ import { completeWorldQuestAtBeacon, stepWorld } from '../lib/worldLogic';
 import { returnToWorldCheckpoint, setWorldCheckpoint } from '../lib/worldCheckpoint';
 import {
   createInitialWorldProgress,
+  isWorldItemId,
   isWorldZoneUnlocked,
   WORLD_HEIGHT,
   WORLD_ZONES,
@@ -153,8 +154,10 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
     const coupleId = pairActive ? pairStatus!.coupleId : null;
     if (!coupleId || !cloudUserId || worldProgress.collected.length === 0) return;
     let active = true;
-    void Promise.all(worldProgress.collected.map((itemId) =>
-      collectCoupleWorldItem(coupleId, activeZoneId, itemId as never)
+    const validItems = worldProgress.collected.filter(isWorldItemId);
+    if (validItems.length === 0) return;
+    void Promise.all(validItems.map((itemId) =>
+      collectCoupleWorldItem(coupleId, activeZoneId, itemId)
     )).then((results) => {
       if (active) setSharedItems((current) => mergeWorldItems(current, ...results, worldProgress.collected));
     }).catch(() => { if (active) setSyncStatus('offline'); });
@@ -334,9 +337,11 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
     : pairActive ? 'WAITING FOR PARTNER IN THIS ZONE' : 'LOCAL SAVE';
   const inventoryLabels = [
     ...zone.items.filter((item) => worldItems.includes(item.id)).map((item) => ({ id: item.id, label: item.label, glyph: item.glyph })),
-    ...WORLD_ZONES.flatMap((item) => worldProgressByZone[item.id]?.inventory?.includes(item.quest.reward.id)
-      ? [{ id: item.quest.reward.id, label: item.quest.reward.label, glyph: item.quest.reward.glyph }]
-      : [])
+    ...WORLD_ZONES.flatMap((item) => (
+      worldProgressByZone[item.id]?.inventory?.includes(item.quest.reward.id)
+      || worldProgressByZone[item.id]?.questComplete
+      || sharedCompletedZones.includes(item.id)
+    ) ? [{ id: item.quest.reward.id, label: item.quest.reward.label, glyph: item.quest.reward.glyph }] : [])
   ];
   const progressPercent = Math.round((worldItems.length / zone.items.length) * 100);
 
