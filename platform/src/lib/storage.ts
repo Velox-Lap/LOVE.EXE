@@ -121,7 +121,7 @@ export const storage = {
       const progress = await storage.getWorldProgress(profileId, zoneId);
       return progress ? { profileId, zoneId, progress } : null;
     }));
-    return entries.filter((entry): entry is { profileId: string; zoneId: typeof zones[number]; progress: WorldProgress } => entry !== null);
+    return entries.flatMap((entry) => entry === null ? [] : [entry]);
   },
   saveWorldProgress: (profileId: string, value: WorldProgress, zoneId: 'signal-garden' | 'neon-ruins' | 'aurora-archive' = value.zoneId ?? 'signal-garden') => requestValue<IDBValidKey>(META_STORE, 'readwrite', (store) => {
     const progress = { ...value, zoneId };
