@@ -261,3 +261,10 @@ button, input, textarea, select {
 /* Explicit destructive action affordance */
 .danger-button{border-color:#76414c!important;color:#ffc0cc!important;background:#24131d!important}
 .danger-button:hover:not(:disabled){border-color:#b95b70!important;background:#321824!important}
+
+
+/* Encrypted backup passphrase control */
+.backup-passphrase-field{display:grid;gap:7px;max-width:560px;color:var(--cyan);font:9px var(--mono);letter-spacing:.08em}
+.backup-passphrase-field input{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #29445d;border-radius:2px;background:#061321;color:#e6f2ff;font:12px var(--mono)}
+.backup-passphrase-field input:focus{outline:2px solid #3b92ab;outline-offset:2px}
+.backup-passphrase-field small{color:var(--muted);font:9px/1.6 var(--mono);letter-spacing:0}
