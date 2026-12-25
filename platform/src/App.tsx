@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
 import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite, loadCoupleMessages, sendCoupleMessage, deleteCoupleMessage, subscribeCoupleMessages, loadCloudMedia, uploadCloudMedia, updateCloudMediaVisibility, deleteCloudMedia } from './lib/cloud';
@@ -50,7 +50,7 @@ const WORLD_ITEMS = [
 ];
 const DEFAULT_WORLD: WorldProgress = { x: 1, y: 1, collected: [], questComplete: false };
 const readArrayAnswer = (value: string): string[] => { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []; } catch { return []; } };
-const displayAnswer = (question: (typeof QUESTION_BANK)[number], value?: string) => {
+const parseVoiceMessage = (content: string): string | null => /^\\[\\[love-voice:([0-9a-f-]{36})\\]\\]$/.exec(content)?.[1] ?? null;\n\nconst displayAnswer = (question: (typeof QUESTION_BANK)[number], value?: string) => {
   if (!value) return '';
   if (question.type === 'multi_choice' || question.type === 'ranking') return readArrayAnswer(value).join(question.type === 'ranking' ? ' → ' : ' · ');
   return value;
@@ -90,7 +90,7 @@ export default function App() {
   const [networkFilter, setNetworkFilter] = useState<'all' | 'info' | 'warning'>('all');
   const [coupleMessages, setCoupleMessages] = useState<CoupleMessage[]>([]);
   const [messageDraft, setMessageDraft] = useState('');
-  const [messageBusy, setMessageBusy] = useState(false);
+  const [messageBusy, setMessageBusy] = useState(false);\n  const [voiceRecording, setVoiceRecording] = useState(false);\n  const [voiceBusy, setVoiceBusy] = useState(false);\n  const recorderRef = useRef<MediaRecorder | null>(null);\n  const recordingStreamRef = useRef<MediaStream | null>(null);\n  const voiceChunksRef = useRef<BlobPart[]>([]);\n  const voiceTimerRef = useRef<number | null>(null);
   const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
   const [questionCategory, setQuestionCategory] = useState<string>('All');
   const [selectedQuestionId, setSelectedQuestionId] = useState(QUESTION_BANK[0].id);
