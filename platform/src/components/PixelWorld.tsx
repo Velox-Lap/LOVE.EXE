@@ -19,7 +19,7 @@ import {
   WORLD_ZONE_IDS
 } from '../lib/worldContent';
 import type { WorldZoneId } from '../lib/worldContent';
-import { isValidWorldPosition, mergeWorldItems } from '../lib/worldSync';
+import { mergeWorldItems } from '../lib/worldSync';
 import type { SharedWorldPosition } from '../lib/worldSync';
 
 type PairStatus = { coupleId: string; status: 'pending' | 'active' | 'closed'; memberCount: number } | null;
@@ -203,7 +203,7 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
   function movePlayer(dx: number, dy: number) {
     if (!activeProfile) return;
     const result = stepWorld({ ...worldProgress, collected: worldItems }, dx, dy, {
-      width: zone.width ?? 12,
+      width: 12,
       height: zone.height ?? WORLD_HEIGHT,
       blocked: new Set(zone.blocked),
       items: zone.items
@@ -334,7 +334,7 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
     : pairActive ? 'WAITING FOR PARTNER IN THIS ZONE' : 'LOCAL SAVE';
   const inventoryLabels = [
     ...zone.items.filter((item) => worldItems.includes(item.id)).map((item) => ({ id: item.id, label: item.label, glyph: item.glyph })),
-    ...WORLD_ZONES.flatMap((item) => worldProgress.inventory?.includes(item.quest.reward.id)
+    ...WORLD_ZONES.flatMap((item) => worldProgressByZone[item.id]?.inventory?.includes(item.quest.reward.id)
       ? [{ id: item.quest.reward.id, label: item.quest.reward.label, glyph: item.quest.reward.glyph }]
       : [])
   ];
