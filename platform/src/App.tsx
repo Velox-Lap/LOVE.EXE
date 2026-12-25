@@ -145,7 +145,6 @@ export default function App() {
     if (sequenceHideTimerRef.current !== null) window.clearTimeout(sequenceHideTimerRef.current);
     if (memoryMismatchTimerRef.current !== null) window.clearTimeout(memoryMismatchTimerRef.current);
     if (voiceTimerRef.current !== null) window.clearTimeout(voiceTimerRef.current);
-    if (worldPositionTimerRef.current !== null) window.clearTimeout(worldPositionTimerRef.current);
     const recorder = recorderRef.current;
     if (recorder) {
       recorder.ondataavailable = null;
@@ -918,7 +917,6 @@ export default function App() {
       if (selected) {
         await storage.setActiveProfile(selected.id);
         setActiveProfile(selected);
-        setWorldProgress(await storage.getWorldProgress(selected.id) ?? DEFAULT_WORLD);
         setBooted(true);
       }
       setBackupCandidate(null);
