@@ -50,7 +50,9 @@ const WORLD_ITEMS = [
 ];
 const DEFAULT_WORLD: WorldProgress = { x: 1, y: 1, collected: [], questComplete: false };
 const readArrayAnswer = (value: string): string[] => { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []; } catch { return []; } };
-const parseVoiceMessage = (content: string): string | null => /^\\[\\[love-voice:([0-9a-f-]{36})\\]\\]$/.exec(content)?.[1] ?? null;\n\nconst displayAnswer = (question: (typeof QUESTION_BANK)[number], value?: string) => {
+const parseVoiceMessage = (content: string): string | null => /^\[\[love-voice:([0-9a-f-]{36})\]\]$/.exec(content)?.[1] ?? null;
+
+const displayAnswer = (question: (typeof QUESTION_BANK)[number], value?: string) => {
   if (!value) return '';
   if (question.type === 'multi_choice' || question.type === 'ranking') return readArrayAnswer(value).join(question.type === 'ranking' ? ' → ' : ' · ');
   return value;
