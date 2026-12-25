@@ -9,6 +9,8 @@ import { stepWorld } from './lib/worldLogic';
 import { buildEncryptedBackup, parseBackup } from './lib/backup';
 import { createVoiceMessageMarker, parseVoiceMessageMarker } from './lib/voice';
 import { mergeWorldFragments } from './lib/worldSync';
+import { allPairsFound, createMemoryDeck, isMatchingPair } from './lib/memoryGame';
+import type { MemoryCard } from './lib/memoryGame';
 import { dateKey, getNextOccurrence, isValidDateOnly, sortEventsByNextOccurrence } from './lib/events';
 import type { SharedWorldPosition } from './lib/worldSync';
 import type { BackupData } from './lib/backup';
@@ -143,8 +145,15 @@ export default function App() {
   const [sequenceResult, setSequenceResult] = useState('Initialize a sequence challenge.');
   const [labChoice, setLabChoice] = useState('');
   const [labSolved, setLabSolved] = useState(false);
+  const [memoryDeck, setMemoryDeck] = useState<MemoryCard[]>([]);
+  const [memoryOpenCards, setMemoryOpenCards] = useState<string[]>([]);
+  const [memoryMatchedPairs, setMemoryMatchedPairs] = useState<string[]>([]);
+  const [memoryMoves, setMemoryMoves] = useState(0);
+  const [memoryLocked, setMemoryLocked] = useState(false);
+  const memoryMismatchTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
+    if (memoryMismatchTimerRef.current !== null) window.clearTimeout(memoryMismatchTimerRef.current);
     if (voiceTimerRef.current !== null) window.clearTimeout(voiceTimerRef.current);
     if (worldPositionTimerRef.current !== null) window.clearTimeout(worldPositionTimerRef.current);
     const recorder = recorderRef.current;
@@ -679,6 +688,42 @@ export default function App() {
   function submitLabAnswer() {
     if (isAuthBurstSignal(labChoice)) setLabSolved(true);
     else setLabSolved(false);
+  }
+
+  function startMemoryGame() {
+    if (memoryMismatchTimerRef.current !== null) window.clearTimeout(memoryMismatchTimerRef.current);
+    memoryMismatchTimerRef.current = null;
+    setMemoryDeck(createMemoryDeck());
+    setMemoryOpenCards([]);
+    setMemoryMatchedPairs([]);
+    setMemoryMoves(0);
+    setMemoryLocked(false);
+  }
+
+  function revealMemoryCard(card: MemoryCard) {
+    if (memoryLocked || memoryMatchedPairs.includes(card.pairId) || memoryOpenCards.includes(card.id) || memoryDeck.length === 0) return;
+    if (memoryOpenCards.length === 0) {
+      setMemoryOpenCards([card.id]);
+      return;
+    }
+
+    const first = memoryDeck.find((item) => item.id === memoryOpenCards[0]);
+    const isMatch = isMatchingPair(first, card);
+    setMemoryMoves((moves) => moves + 1);
+    setMemoryOpenCards((current) => [...current, card.id]);
+
+    if (isMatch) {
+      setMemoryMatchedPairs((current) => current.includes(card.pairId) ? current : [...current, card.pairId]);
+      setMemoryOpenCards([]);
+      return;
+    }
+
+    setMemoryLocked(true);
+    memoryMismatchTimerRef.current = window.setTimeout(() => {
+      setMemoryOpenCards([]);
+      setMemoryLocked(false);
+      memoryMismatchTimerRef.current = null;
+    }, 850);
   }
 
   async function sendMessage(event: FormEvent) {
@@ -1263,7 +1308,7 @@ export default function App() {
         {activeApp === 'games' && <section className="games-page"><div className="games-grid">
           <article className="game-card"><div className="game-icon">⌗</div><div className="eyebrow">LOGIC / 001 · PLAYABLE</div><h2>Signal Sequence</h2><p>Memorize five digits, then reproduce the sequence before generating a new challenge.</p><div className="sequence-display">{sequenceVisible ? sequenceTarget.join('  ·  ') : sequenceTarget.length ? '●  ●  ●  ●  ●' : '—  —  —  —  —'}</div><div className="sequence-pad">{[1,2,3,4].map((digit) => <button key={digit} disabled={sequenceVisible || sequenceTarget.length === 0} onClick={() => setSequenceInput((value) => value.length < 5 ? value + digit : value)}>{digit}</button>)}</div><div className="sequence-entry">{sequenceInput.split('').join(' · ') || 'YOUR INPUT'}</div><div className="game-actions"><button onClick={startSequenceGame} disabled={sequenceVisible}>NEW SEQUENCE</button><button onClick={() => setSequenceInput('')} disabled={sequenceInput.length === 0}>CLEAR</button><button onClick={checkSequenceGame} disabled={sequenceInput.length !== 5 || sequenceTarget.length === 0}>CHECK</button></div><p className="game-result">{sequenceResult}</p></article>
           <article className="game-card"><div className="game-icon">⌘</div><div className="eyebrow">TECH LAB / 002 · SYNTHETIC DATA</div><h2>Cybersecurity Lab</h2><p>Review fictional training events. Which signal is the strongest indicator of a possible account attack?</p><div className="lab-log"><div>[09:10:02] TEST-NODE-04 · routine time sync</div><div>[09:10:08] TEST-NODE-02 · scheduled backup</div><div>[09:10:14] TEST-USER-17 · authentication rejected</div><div>[09:10:21] TEST-USER-17 · authentication rejected</div><div>[09:10:33] TEST-USER-17 · authentication rejected</div><div>[09:10:42] TEST-NODE-08 · normal DNS request</div></div><div className="lab-options"><button className={labChoice === 'auth-burst' ? 'selected' : ''} onClick={() => setLabChoice('auth-burst')}>Repeated authentication failures from one test account</button><button className={labChoice === 'backup' ? 'selected' : ''} onClick={() => setLabChoice('backup')}>A scheduled backup event</button><button className={labChoice === 'dns' ? 'selected' : ''} onClick={() => setLabChoice('dns')}>A routine DNS request</button><button className={labChoice === 'time' ? 'selected' : ''} onClick={() => setLabChoice('time')}>A routine time synchronization event</button></div><button onClick={submitLabAnswer} disabled={!labChoice}>ANALYZE SIGNAL</button><p className="game-result">{labSolved ? 'CORRECT. A cluster of repeated failures deserves investigation in this fictional scenario.' : labChoice ? 'Not the strongest signal. Review the repeated events and try again.' : 'Select a signal to analyze.'}</p></article>
-          <article className="game-card"><div className="game-icon">⟲</div><div className="eyebrow">CO-OP / 003 · COMING NEXT</div><h2>Two-player missions</h2><p>Cooperative puzzles, shared-world actions and synchronized story progress require a realtime world service and additional authorization checks.</p><button onClick={() => showToast('Co-op missions are not enabled yet. They will be added after realtime multiplayer tests.')}>VIEW MISSION LOG</button></article>
+          <article className="game-card memory-game-card"><div className="game-icon">▦</div><div className="eyebrow">MEMORY / 003 · PLAYABLE</div><h2>Memory Match</h2><p>Reveal two cards per move. Match all six symbol pairs using the fewest moves.</p><div className="memory-game-status"><span>MOVES <strong>{memoryMoves}</strong></span><span>PAIRS <strong>{memoryMatchedPairs.length} / 6</strong></span></div>{memoryDeck.length === 0 ? <div className="memory-game-empty"><span>▦</span><strong>READY TO PLAY</strong><small>12 cards · 6 matching pairs</small></div> : <div className="memory-game-grid">{memoryDeck.map((card, index) => { const revealed = memoryOpenCards.includes(card.id) || memoryMatchedPairs.includes(card.pairId); const matched = memoryMatchedPairs.includes(card.pairId); return <button key={card.id} type="button" className={'memory-game-tile ' + (revealed ? 'revealed' : '') + (matched ? 'matched' : '')} aria-label={matched ? 'Matched ' + card.glyph : revealed ? 'Revealed card ' + (index + 1) : 'Reveal card ' + (index + 1)} disabled={matched || memoryLocked} onClick={() => revealMemoryCard(card)}>{revealed ? card.glyph : '·'}</button>; })}</div>}<button className="memory-game-start" onClick={startMemoryGame}>{memoryDeck.length === 0 ? 'START MEMORY GAME' : allPairsFound(memoryDeck, memoryMatchedPairs) ? 'PLAY AGAIN' : 'RESET GAME'}</button><p className="game-result">{memoryDeck.length > 0 && allPairsFound(memoryDeck, memoryMatchedPairs) ? 'ALL PAIRS FOUND. You completed the garden memory challenge in ' + memoryMoves + ' moves.' : memoryDeck.length > 0 ? 'Find every pair. A mismatched pair hides after a short pause.' : 'Start a new board to begin.'}</p></article>
         </div></section>}
 
         {activeApp === 'terminal' && <section className="terminal-panel"><div className="terminal-title"><span>LOCAL APP TERMINAL</span><span>NO OS SHELL ACCESS</span></div><div className="terminal-output" role="log" aria-live="polite">{terminalLines.map((line, index) => <div key={index}>{line}</div>)}</div><form className="terminal-form" onSubmit={runCommand}><label htmlFor="terminal-command">&gt;</label><input id="terminal-command" value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} placeholder="type help" autoComplete="off" /><button type="submit">EXECUTE</button></form></section>}
