@@ -296,3 +296,45 @@ button, input, textarea, select {
 @media(max-width:420px){.event-form-actions{display:grid;grid-template-columns:1fr}.event-form-actions button{width:100%}}
 
 .sequence-difficulty{display:grid;gap:7px;color:var(--muted);font:8px var(--mono);letter-spacing:.08em}.sequence-difficulty select{width:100%;min-height:38px;padding:8px 10px;border:1px solid #29445d;background:#061321;color:#d7eaf7;font:9px var(--mono)}.sequence-difficulty select:disabled{opacity:.65}
+
+
+/* Multi-zone campaign and RPG progression */
+.world-campaign-progress{display:inline-flex;margin-top:8px;color:var(--cyan);font:9px var(--mono);letter-spacing:.08em}
+.world-zone-selector{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.world-zone-selector button{display:grid;gap:5px;min-width:0;padding:13px;border:1px solid var(--line);background:#0a1c2c;color:var(--text);text-align:left;transition:border-color .18s,background .18s}
+.world-zone-selector button:hover:not(:disabled),.world-zone-selector button.selected{border-color:var(--cyan);background:#10293a}
+.world-zone-selector button.complete{border-color:#356b68}
+.world-zone-selector button:disabled{opacity:.46;cursor:not-allowed}
+.world-zone-selector button span,.world-zone-selector button small{font:8px var(--mono);letter-spacing:.08em;color:var(--muted)}
+.world-zone-selector button strong{font-size:13px;overflow-wrap:anywhere}
+.world-zone-selector button.selected strong{color:var(--cyan)}
+.world-progress-track{height:7px;margin:12px 0;background:#06111d;border:1px solid var(--line);overflow:hidden}
+.world-progress-track i{display:block;height:100%;background:linear-gradient(90deg,#4bc9d5,#b58cff);transition:width .2s}
+.world-quest-list div{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;align-items:start}
+.world-quest-list div>div{display:grid;gap:4px;min-width:0}
+.world-quest-list div strong{font-size:10px;color:inherit}
+.world-quest-list div small{font-size:9px;line-height:1.45;color:var(--muted)}
+.world-inventory{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.world-inventory span{padding:7px 9px;border:1px solid #31536d;background:#0e2637;color:#d6e9f6;font-size:10px}
+.world-inventory-empty{margin:8px 0;color:var(--muted);font-size:10px}
+.world-reward{margin:9px 0;padding:9px;border:1px solid #6d5b86;background:#201a35;color:#d9c5ff;font:9px var(--mono)}
+.world-dialogue-choices{display:grid;gap:7px;margin-top:10px}
+.world-dialogue-choices button,.world-interact-secondary{padding:9px 10px;border:1px solid #3a5d78;background:#10293a;color:#d8efff;text-align:left;font-size:10px;line-height:1.4}
+.world-dialogue-choices button:hover,.world-interact-secondary:hover{border-color:var(--pink);color:#ffd6e9}
+.world-interact-secondary{width:100%;margin-top:10px;text-align:center;font:9px var(--mono);letter-spacing:.06em}
+.world-checkpoint>div+div{display:grid;gap:7px}
+.world-checkpoint button{min-height:36px;padding:7px 10px;border:1px solid #31536d;background:#10283a;color:var(--cyan);font:8px var(--mono);white-space:normal}
+.world-tile.partner-tile{background:#3a3150!important;border-color:#b58cff}
+.world-side-panel .panel-heading{margin-top:3px}
+@media(max-width:760px){
+  .world-zone-selector{grid-template-columns:1fr}
+  .world-zone-selector button{grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+  .world-zone-selector button strong{font-size:12px}
+}
+@media(max-width:520px){
+  .world-zone-selector{gap:6px}
+  .world-zone-selector button{padding:10px}
+  .world-zone-selector button span,.world-zone-selector button small{font-size:7px}
+  .world-checkpoint>div+div{grid-template-columns:1fr 1fr}
+  .world-checkpoint button{min-height:42px}
+}
