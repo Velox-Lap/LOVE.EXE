@@ -53,8 +53,8 @@
 ## Phase 6 — Multiplayer and events
 - [ ] Shared world synchronization.
 - [ ] Consent-based chat, shared notes, voice notes.
-- [ ] Birthday / anniversary event engine.
-- [ ] Opt-in notification preferences.
+- [x] Birthday / anniversary event engine (private local calendar, recurring dates and event countdowns).
+- [x] Opt-in in-app reminder preferences (reminders fire only when LOVE.EXE is open; browser push/background delivery remains out of scope).
 
 ## Phase 7 — Advanced platform
 - [ ] Virtual terminal and app-scoped file manager.
