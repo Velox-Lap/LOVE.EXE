@@ -514,6 +514,103 @@ export default function App() {
     } finally { setMessageBusy(false); }
   }
 
+  async function sendVoiceBlob(recording: Blob) {
+    if (!activeProfile || !cloudUserId || pairStatus?.status !== 'active') return;
+    const mimeType = (recording.type.split(';')[0] || 'audio/webm').toLowerCase();
+    const blob = new Blob([recording], { type: mimeType });
+    const asset: MediaAsset = {
+      id: makeId(),
+      profileId: activeProfile.id,
+      name: 'Voice message ' + new Date().toLocaleString(),
+      mimeType,
+      size: blob.size,
+      createdAt: new Date().toISOString(),
+      blob
+    };
+    try {
+      await storage.saveAsset(asset);
+      setAssets((current) => [asset, ...current]);
+      if (blob.size > 6 * 1024 * 1024) {
+        showToast('Recording saved locally, but it exceeds the 6 MB cloud voice-message limit and was not sent.');
+        return;
+      }
+      const cloudMetadata = await uploadCloudMedia(asset, cloudUserId);
+      await updateCloudMediaVisibility(asset.id, 'shared', pairStatus.coupleId);
+      const sharedAsset: MediaAsset = { ...asset, ...cloudMetadata, visibility: 'shared', coupleId: pairStatus.coupleId };
+      await storage.saveAsset(sharedAsset);
+      setAssets((current) => current.map((item) => item.id === asset.id ? sharedAsset : item));
+      const message = await sendCoupleMessage(pairStatus.coupleId, cloudUserId, '[[love-voice:' + asset.id + ']]');
+      setCoupleMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message].sort((x, y) => x.createdAt.localeCompare(y.createdAt)));
+      showToast('Voice message sent to your paired player.');
+    } catch (error) {
+      showToast(error instanceof Error ? 'Recording kept locally. ' + error.message : 'Recording kept locally; voice message could not be sent.');
+    }
+  }
+
+  async function startVoiceRecording() {
+    if (voiceRecording || voiceBusy) return;
+    if (!cloudUserId || pairStatus?.status !== 'active' || !activeProfile) {
+      showToast('Connect an active paired account before sending voice messages.');
+      return;
+    }
+    if (activeAssets.length >= 50) {
+      showToast('Gallery limit reached. Remove a media file before recording.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      showToast('Voice recording is not supported by this browser. Use a current browser over HTTPS.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      recordingStreamRef.current = stream;
+      voiceChunksRef.current = [];
+      const mimeChoices = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
+      const chosenMime = mimeChoices.find((mime) => MediaRecorder.isTypeSupported(mime));
+      const recorder = new MediaRecorder(stream, chosenMime ? { mimeType: chosenMime } : undefined);
+      recorderRef.current = recorder;
+      recorder.ondataavailable = (event) => {
+        if (event.data.size > 0) voiceChunksRef.current.push(event.data);
+      };
+      recorder.onerror = () => {
+        stream.getTracks().forEach((track) => track.stop());
+        recordingStreamRef.current = null;
+        recorderRef.current = null;
+        setVoiceRecording(false);
+        setVoiceBusy(false);
+        showToast('The browser could not record audio. Check microphone permission and try again.');
+      };
+      recorder.onstop = () => {
+        const voiceBlob = new Blob(voiceChunksRef.current, { type: recorder.mimeType || chosenMime || 'audio/webm' });
+        stream.getTracks().forEach((track) => track.stop());
+        recordingStreamRef.current = null;
+        recorderRef.current = null;
+        setVoiceRecording(false);
+        setVoiceBusy(true);
+        void sendVoiceBlob(voiceBlob).finally(() => setVoiceBusy(false));
+      };
+      recorder.start(1000);
+      setVoiceRecording(true);
+      voiceTimerRef.current = window.setTimeout(() => stopVoiceRecording(), 90_000);
+      showToast('Recording started. Stop to send; maximum length is 90 seconds.');
+    } catch (error) {
+      recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+      recordingStreamRef.current = null;
+      recorderRef.current = null;
+      setVoiceRecording(false);
+      showToast(error instanceof Error ? error.message : 'Microphone permission was not granted.');
+    }
+  }
+
+  function stopVoiceRecording() {
+    if (voiceTimerRef.current !== null) {
+      window.clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    const recorder = recorderRef.current;
+    if (recorder && recorder.state !== 'inactive') recorder.stop();
+  }
+
   async function removeMessage(id: string) {
     try {
       await deleteCoupleMessage(id);
