@@ -45,7 +45,7 @@ Last reviewed: 2026-12-25
 - [x] Quest completion now requires recovering all fragments and interacting at the central beacon; the broader story remains a compact prototype.
 
 ## Phase 4 — Mini-games and labs
-- [x] Signal Sequence memory challenge.
+- [x] Signal Sequence memory challenge with easy/normal/hard difficulty levels.
 - [x] Six-pair Memory Match game with tested pair evaluation and move tracking.
 - [x] Synthetic cybersecurity log-analysis exercise with constrained answer validation.
 - [ ] Time-trial and additional puzzle/simulation games.
