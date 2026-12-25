@@ -63,7 +63,6 @@ Automated tests cover question-bank integrity, supported answer schemas, sequenc
 ## Remaining development work
 
 - Account recovery and secure identity transfer.
-- Realtime co-op world and synchronized multiplayer.
 - Larger pixel RPG world, branching NPC dialogue, more quests, save slots and co-op.
 - Sandboxed code execution, advanced database query console and additional virtual desktop utilities.
 - Optional AI integrations and external notifications; these require explicit provider credentials and configuration.
