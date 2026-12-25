@@ -20,6 +20,8 @@ type BackupEnvelope = {
 };
 
 const MAX_BACKUP_BYTES = 100 * 1024 * 1024;
+const MAX_ENCRYPTED_BACKUP_BYTES = 140 * 1024 * 1024;
+const BACKUP_KDF_ITERATIONS = 310_000;
 const MAX_MEDIA_BYTES = 75 * 1024 * 1024;
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
 const MAX_TEXT_FILE = 50_000;
@@ -85,13 +87,89 @@ export async function buildBackup(input: BackupData): Promise<string> {
   return json;
 }
 
-export async function parseBackup(json: string): Promise<BackupData> {
-  if (new TextEncoder().encode(json).byteLength > MAX_BACKUP_BYTES) throw new Error('Backup file exceeds the 100 MB import limit.');
+async function deriveBackupKey(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
+  const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: BACKUP_KDF_ITERATIONS, hash: 'SHA-256' },
+    material,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+function decodeEnvelopeBytes(value: unknown, maxBytes: number, label: string): Uint8Array {
+  if (!isString(value, Math.ceil(maxBytes / 3) * 4 + 8) || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+    throw new Error('Encrypted backup contains invalid ' + label + '.');
+  }
+  const binary = atob(value);
+  if (binary.length > maxBytes) throw new Error('Encrypted backup ' + label + ' exceeds the supported limit.');
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+export async function buildEncryptedBackup(input: BackupData, passphrase: string): Promise<string> {
+  if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 256) {
+    throw new Error('Use a backup passphrase between 12 and 256 characters.');
+  }
+  if (!globalThis.crypto?.subtle) throw new Error('Secure backup encryption is unavailable in this browser.');
+  const plaintext = await buildBackup(input);
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveBackupKey(passphrase, salt);
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(plaintext));
+  const envelope = {
+    format: 'LOVE.EXE BACKUP',
+    version: 2,
+    exportedAt: new Date().toISOString(),
+    encryption: {
+      kdf: 'PBKDF2-SHA-256',
+      iterations: BACKUP_KDF_ITERATIONS,
+      cipher: 'AES-256-GCM',
+      salt: encodeBase64(salt),
+      iv: encodeBase64(iv),
+      ciphertext: encodeBase64(new Uint8Array(ciphertext))
+    }
+  };
+  const json = JSON.stringify(envelope);
+  if (new TextEncoder().encode(json).byteLength > MAX_ENCRYPTED_BACKUP_BYTES) {
+    throw new Error('The encrypted backup exceeds the 140 MB export limit.');
+  }
+  return json;
+}
+
+export async function parseBackup(json: string, passphrase?: string): Promise<BackupData> {
+  const inputBytes = new TextEncoder().encode(json).byteLength;
+  if (inputBytes > MAX_ENCRYPTED_BACKUP_BYTES) throw new Error('Backup file exceeds the 140 MB import limit.');
   let raw: unknown;
   try { raw = JSON.parse(json); } catch { throw new Error('This file is not valid JSON.'); }
-  if (!isRecord(raw) || raw.format !== 'LOVE.EXE BACKUP' || raw.version !== 1 || !isRecord(raw.data)) {
-    throw new Error('Unsupported backup format or version.');
+  if (!isRecord(raw) || raw.format !== 'LOVE.EXE BACKUP') throw new Error('Unsupported backup format or version.');
+  if (raw.version === 2) {
+    if (!isRecord(raw.encryption)
+      || raw.encryption.kdf !== 'PBKDF2-SHA-256'
+      || raw.encryption.iterations !== BACKUP_KDF_ITERATIONS
+      || raw.encryption.cipher !== 'AES-256-GCM') {
+      throw new Error('Unsupported encrypted backup settings.');
+    }
+    if (!passphrase || passphrase.length < 12 || passphrase.length > 256) {
+      throw new Error('Enter the 12–256 character passphrase used when this backup was created.');
+    }
+    if (!globalThis.crypto?.subtle) throw new Error('Secure backup decryption is unavailable in this browser.');
+    const salt = decodeEnvelopeBytes(raw.encryption.salt, 16, 'salt');
+    const iv = decodeEnvelopeBytes(raw.encryption.iv, 12, 'initialization vector');
+    const ciphertext = decodeEnvelopeBytes(raw.encryption.ciphertext, MAX_BACKUP_BYTES + 16, 'ciphertext');
+    if (salt.byteLength !== 16 || iv.byteLength !== 12 || ciphertext.byteLength < 16) throw new Error('Encrypted backup header is invalid.');
+    try {
+      const key = await deriveBackupKey(passphrase, salt);
+      const plaintext = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+      return parseBackup(new TextDecoder().decode(plaintext));
+    } catch {
+      throw new Error('Backup could not be decrypted. Check the passphrase or file integrity.');
+    }
   }
+  if (raw.version !== 1 || !isRecord(raw.data)) throw new Error('Unsupported backup format or version.');
+  if (inputBytes > MAX_BACKUP_BYTES) throw new Error('Unencrypted legacy backup exceeds the 100 MB import limit.');
   const data = raw.data;
   const arrays = ['profiles', 'memories', 'answers', 'assets', 'virtualFiles', 'achievements', 'worldProgress'] as const;
   for (const key of arrays) if (!Array.isArray(data[key])) throw new Error('Backup is missing the ' + key + ' collection.');
