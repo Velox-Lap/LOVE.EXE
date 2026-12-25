@@ -9,6 +9,52 @@ async function bootAsGuest(page) {
   await expect(page.locator('.page-heading h1')).toHaveText('System Overview');
 }
 
+async function moveWorldPlayerTo(page, targetX, targetY) {
+  const path = await page.locator('.world-map').evaluate((map, target) => {
+    const columns = 12;
+    const tiles = Array.from(map.querySelectorAll('.world-tile'));
+    const start = tiles.findIndex((tile) => tile.classList.contains('player-tile'));
+    const goal = target.y * columns + target.x;
+    if (start < 0 || goal < 0 || goal >= tiles.length) throw new Error('World player or target tile is missing.');
+    const queue = [start];
+    const previous = new Map([[start, null]]);
+    const moves = [
+      { dx: 0, dy: -1, label: 'Move up' },
+      { dx: 0, dy: 1, label: 'Move down' },
+      { dx: -1, dy: 0, label: 'Move left' },
+      { dx: 1, dy: 0, label: 'Move right' }
+    ];
+    while (queue.length && !previous.has(goal)) {
+      const current = queue.shift();
+      const x = current % columns;
+      const y = Math.floor(current / columns);
+      for (const move of moves) {
+        const nx = x + move.dx;
+        const ny = y + move.dy;
+        if (nx < 0 || nx >= columns || ny < 0 || ny >= tiles.length / columns) continue;
+        const next = ny * columns + nx;
+        if (previous.has(next) || tiles[next].classList.contains('blocked')) continue;
+        previous.set(next, { from: current, label: move.label });
+        queue.push(next);
+      }
+    }
+    if (!previous.has(goal)) throw new Error('Target is unreachable from the current world position.');
+    const path = [];
+    let cursor = goal;
+    while (cursor !== start) {
+      const step = previous.get(cursor);
+      path.push(step.label);
+      cursor = step.from;
+    }
+    return path.reverse();
+  }, { x: targetX, y: targetY });
+
+  const controls = page.locator('.world-controls');
+  for (const move of path) {
+    await controls.getByRole('button', { name: move }).click();
+  }
+}
+
 test.describe('LOVE.EXE platform browser acceptance', () => {
   test('boots a local player and renders the workspace without horizontal page overflow', async ({ page }) => {
     const pageErrors = [];
@@ -221,6 +267,37 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     await choices.getByRole('button', { name: 'Ask where to begin' }).click();
     await expect(page.locator('.world-dialogue p')).toContainText('Memory Shard');
     await expect(neonZone).toBeDisabled();
+  });
+
+  test('completes all three RPG zones and unlocks the full campaign through the UI', async ({ page }) => {
+    await bootAsGuest(page);
+    await page.getByRole('button', { name: /Pixel World/i }).click();
+
+    const campaign = [
+      { zone: 'Zone 01 The Signal Garden', title: 'The Signal Garden.', items: [[3, 2], [9, 1], [7, 6]], beacon: [6, 3], next: 'Zone 02 The Neon Ruins' },
+      { zone: 'Zone 02 The Neon Ruins', title: 'The Neon Ruins.', items: [[3, 1], [9, 2], [7, 6]], beacon: [6, 3], next: 'Zone 03 The Aurora Archive' },
+      { zone: 'Zone 03 The Aurora Archive', title: 'The Aurora Archive.', items: [[3, 1], [10, 2], [2, 5], [9, 6]], beacon: [6, 3] }
+    ];
+
+    for (let index = 0; index < campaign.length; index += 1) {
+      const zone = campaign[index];
+      await expect(page.getByRole('heading', { name: zone.title })).toBeVisible();
+      for (const [x, y] of zone.items) {
+        await moveWorldPlayerTo(page, x, y);
+      }
+      await moveWorldPlayerTo(page, zone.beacon[0], zone.beacon[1]);
+      await page.locator('.world-controls').getByRole('button', { name: 'INTERACT / E' }).click();
+      await expect(page.locator('.world-dialogue p')).toContainText('QUEST COMPLETE');
+      if (zone.next) {
+        const nextZone = page.getByRole('button', { name: zone.next });
+        await expect(nextZone).toBeEnabled();
+        await nextZone.click();
+      }
+    }
+
+    await expect(page.locator('.world-campaign-progress')).toContainText('3 / 3 QUESTS RESTORED');
+    await expect(page.locator('.world-zone-selector button.complete')).toHaveCount(3);
+    await expect(page.locator('.world-inventory')).toContainText('Aurora Crown');
   });
 
 });
