@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepWorld } from './worldLogic';
+import { completeWorldQuestAtBeacon, stepWorld } from './worldLogic';
 import type { WorldProgress } from '../types';
 
 const map = {
@@ -38,5 +38,26 @@ describe('Pixel World movement', () => {
     const result = stepWorld(one, 1, 1, map);
     expect(result.progress.collected).toEqual(['a', 'b']);
     expect(result.progress.questComplete).toBe(true);
+  });
+});
+
+describe('Signal Garden quest completion', () => {
+  const required = ['memory-shard', 'signal-core', 'dream-fragment'];
+
+  it('does not complete before all fragments are recovered', () => {
+    const current: WorldProgress = { x: 6, y: 3, collected: [], questComplete: false };
+    expect(completeWorldQuestAtBeacon(current, required.slice(0, 2), required, { x: 6, y: 3 })).toBe(current);
+  });
+
+  it('does not complete when the explorer has not returned to the beacon', () => {
+    const current: WorldProgress = { x: 5, y: 3, collected: [], questComplete: false };
+    expect(completeWorldQuestAtBeacon(current, required, required, { x: 6, y: 3 })).toBe(current);
+  });
+
+  it('completes and saves the shared fragments when the explorer interacts at the beacon', () => {
+    const current: WorldProgress = { x: 6, y: 3, collected: ['memory-shard'], questComplete: false };
+    expect(completeWorldQuestAtBeacon(current, required, required, { x: 6, y: 3 })).toEqual({
+      x: 6, y: 3, collected: required, questComplete: true
+    });
   });
 });
