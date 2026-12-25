@@ -294,3 +294,5 @@ button, input, textarea, select {
 
 .event-form-actions{display:flex;flex-wrap:wrap;gap:8px}.event-form-actions button{min-height:40px}
 @media(max-width:420px){.event-form-actions{display:grid;grid-template-columns:1fr}.event-form-actions button{width:100%}}
+
+.sequence-difficulty{display:grid;gap:7px;color:var(--muted);font:8px var(--mono);letter-spacing:.08em}.sequence-difficulty select{width:100%;min-height:38px;padding:8px 10px;border:1px solid #29445d;background:#061321;color:#d7eaf7;font:9px var(--mono)}.sequence-difficulty select:disabled{opacity:.65}
