@@ -20,7 +20,7 @@ export type CoupleMessage = { id: string; coupleId: string; senderId: string; co
 
 export type AchievementRecord = { id: string; profileId: string; achievementId: string; unlockedAt: string };
 
-export type WorldProgress = { x: number; y: number; collected: string[]; questComplete: boolean; checkpoint?: { x: number; y: number } };
+export type WorldProgress = { zoneId?: 'signal-garden' | 'neon-ruins' | 'aurora-archive'; x: number; y: number; collected: string[]; questComplete: boolean; checkpoint?: { x: number; y: number }; inventory?: string[]; dialogueChoices?: Record<string, string> };
 
 export type EventKind = 'birthday' | 'anniversary' | 'milestone' | 'custom';
 export type EventRecurrence = 'once' | 'yearly';
