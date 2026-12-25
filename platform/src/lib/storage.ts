@@ -1,8 +1,8 @@
-import type { AchievementRecord, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
+import type { AchievementRecord, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
 import type { BackupData } from './backup';
 
 const DB_NAME = 'love-exe-platform';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 const PROFILE_STORE = 'profiles';
 const MEMORY_STORE = 'memories';
 const META_STORE = 'meta';
@@ -10,8 +10,9 @@ const ANSWER_STORE = 'answers';
 const ASSET_STORE = 'assets';
 const FILE_STORE = 'virtual-files';
 const ACHIEVEMENT_STORE = 'achievements';
+const EVENT_STORE = 'events';
 
-type StoreName = typeof PROFILE_STORE | typeof MEMORY_STORE | typeof META_STORE | typeof ANSWER_STORE | typeof ASSET_STORE | typeof FILE_STORE | typeof ACHIEVEMENT_STORE;
+type StoreName = typeof PROFILE_STORE | typeof MEMORY_STORE | typeof META_STORE | typeof ANSWER_STORE | typeof ASSET_STORE | typeof FILE_STORE | typeof ACHIEVEMENT_STORE | typeof EVENT_STORE;
 
 function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -29,6 +30,7 @@ function openDatabase(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains(ASSET_STORE)) db.createObjectStore(ASSET_STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(FILE_STORE)) db.createObjectStore(FILE_STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(ACHIEVEMENT_STORE)) db.createObjectStore(ACHIEVEMENT_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(EVENT_STORE)) db.createObjectStore(EVENT_STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Could not open local database.'));
@@ -62,10 +64,13 @@ export const storage = {
   deleteVirtualFile: (id: string) => requestValue<undefined>(FILE_STORE, 'readwrite', (store) => store.delete(id)),
   listAchievements: () => requestValue<AchievementRecord[]>(ACHIEVEMENT_STORE, 'readonly', (store) => store.getAll()),
   saveAchievement: (record: AchievementRecord) => requestValue<IDBValidKey>(ACHIEVEMENT_STORE, 'readwrite', (store) => store.put(record)),
+  listEvents: () => requestValue<PersonalEvent[]>(EVENT_STORE, 'readonly', (store) => store.getAll()),
+  saveEvent: (event: PersonalEvent) => requestValue<IDBValidKey>(EVENT_STORE, 'readwrite', (store) => store.put(event)),
+  deleteEvent: (id: string) => requestValue<undefined>(EVENT_STORE, 'readwrite', (store) => store.delete(id)),
   importBackup: async (data: BackupData): Promise<void> => {
     const db = await openDatabase();
     return new Promise<void>((resolve, reject) => {
-      const stores = [PROFILE_STORE, MEMORY_STORE, ANSWER_STORE, ASSET_STORE, FILE_STORE, ACHIEVEMENT_STORE, META_STORE];
+      const stores = [PROFILE_STORE, MEMORY_STORE, ANSWER_STORE, ASSET_STORE, FILE_STORE, ACHIEVEMENT_STORE, EVENT_STORE, META_STORE];
       const tx = db.transaction(stores, 'readwrite');
       for (const item of data.profiles) tx.objectStore(PROFILE_STORE).put(item);
       for (const item of data.memories) tx.objectStore(MEMORY_STORE).put(item);
@@ -88,6 +93,7 @@ export const storage = {
       }
       for (const item of data.virtualFiles) tx.objectStore(FILE_STORE).put(item);
       for (const item of data.achievements) tx.objectStore(ACHIEVEMENT_STORE).put(item);
+      for (const item of data.events) tx.objectStore(EVENT_STORE).put(item);
       for (const item of data.worldProgress) tx.objectStore(META_STORE).put({ key: 'world:' + item.profileId, value: item.progress });
       if (data.activeProfileId) tx.objectStore(META_STORE).put({ key: 'active-profile', value: data.activeProfileId });
       tx.oncomplete = () => { db.close(); resolve(); };
