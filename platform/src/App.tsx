@@ -6,6 +6,8 @@ import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord,
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
 import { stepWorld } from './lib/worldLogic';
+import { buildBackup, parseBackup } from './lib/backup';
+import type { BackupData } from './lib/backup';
 
 const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'overview', label: 'System Overview', icon: '◈', hint: 'Your digital world at a glance' },
@@ -110,6 +112,8 @@ export default function App() {
   const [inviteCode, setInviteCode] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [pairBusy, setPairBusy] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupCandidate, setBackupCandidate] = useState<{ name: string; data: BackupData } | null>(null);
   const [sequenceTarget, setSequenceTarget] = useState<number[]>([]);
   const [sequenceVisible, setSequenceVisible] = useState(false);
   const [sequenceInput, setSequenceInput] = useState('');
@@ -525,6 +529,129 @@ export default function App() {
     }
   }
 
+  async function exportBackup() {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const localProfiles = profiles.filter((profile) => !profile.ownerId || profile.ownerId === cloudUserId);
+      if (localProfiles.length === 0) throw new Error('Create a local player profile before exporting a backup.');
+      const [localMemories, localAnswers, localAssets, localFiles, localAchievements, activeId] = await Promise.all([
+        storage.listMemories(), storage.listAnswers(), storage.listAssets(), storage.listVirtualFiles(), storage.listAchievements(), storage.getActiveProfile()
+      ]);
+      const progressEntries = await Promise.all(localProfiles.map(async (profile) => {
+        const progress = await storage.getWorldProgress(profile.id);
+        return progress ? { profileId: profile.id, progress } : null;
+      }));
+      const json = await buildBackup({
+        profiles: localProfiles,
+        memories: localMemories,
+        answers: localAnswers,
+        assets: localAssets,
+        virtualFiles: localFiles,
+        achievements: localAchievements,
+        worldProgress: progressEntries.filter((entry): entry is { profileId: string; progress: WorldProgress } => entry !== null),
+        activeProfileId: activeId
+      });
+      const file = new Blob([json], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(file);
+      const link = document.createElement('a');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      link.href = url;
+      link.download = 'LOVE-EXE-backup-' + stamp + '.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Local backup exported. Keep a copy somewhere safe.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not export this backup.');
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function selectBackupFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (file.size > 100 * 1024 * 1024) {
+      showToast('Backup files are limited to 100 MB.');
+      return;
+    }
+    setBackupBusy(true);
+    try {
+      const data = await parseBackup(await file.text());
+      setBackupCandidate({ name: file.name, data });
+      showToast('Backup validated. Review its contents before restoring.');
+    } catch (error) {
+      setBackupCandidate(null);
+      showToast(error instanceof Error ? error.message : 'This backup could not be validated.');
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
+  async function restoreBackup() {
+    if (!backupCandidate || backupBusy) return;
+    setBackupBusy(true);
+    try {
+      const data = backupCandidate.data;
+      const incomingIds = new Set(data.profiles.map((profile) => profile.id));
+      const currentLocalProfiles = profiles.filter((profile) => !profile.ownerId || profile.ownerId === cloudUserId);
+      const mergedProfiles = [...new Map([...currentLocalProfiles, ...data.profiles].map((profile) => [profile.id, profile])).values()];
+      if (mergedProfiles.length > 2) throw new Error('This browser can store up to two local player profiles. Remove or switch to a compatible local profile before importing.');
+      const existingAssets = await storage.listAssets();
+      const incomingAssetIds = new Set(data.assets.map((asset) => asset.id));
+      const mergedAssets = [...existingAssets.filter((asset) => !incomingAssetIds.has(asset.id)), ...data.assets];
+      const assetCounts = new Map<string, number>();
+      for (const asset of mergedAssets) {
+        const count = (assetCounts.get(asset.profileId) ?? 0) + 1;
+        assetCounts.set(asset.profileId, count);
+        if (count > 50) throw new Error('Import would exceed the 50-media-file limit for a player.');
+      }
+      const existingFiles = await storage.listVirtualFiles();
+      const incomingFileIds = new Set(data.virtualFiles.map((file) => file.id));
+      const mergedFiles = [...existingFiles.filter((file) => !incomingFileIds.has(file.id)), ...data.virtualFiles];
+      for (const profile of mergedProfiles) {
+        if (mergedFiles.filter((file) => file.profileId === profile.id).length > 100) throw new Error('Import would exceed the 100-file workspace limit for ' + profile.displayName + '.');
+      }
+      await storage.importBackup(data);
+      const [restoredMemories, restoredAnswers, restoredAssets, restoredFiles, restoredAchievements] = await Promise.all([
+        storage.listMemories(), storage.listAnswers(), storage.listAssets(), storage.listVirtualFiles(), storage.listAchievements()
+      ]);
+      setProfiles((current) => [...new Map([
+        ...current.filter((profile) => profile.ownerId && profile.ownerId !== cloudUserId),
+        ...mergedProfiles
+      ].map((profile) => [profile.id, profile])).values()]);
+      setMemories((current) => [...new Map([
+        ...current.filter((memory) => !memory.profileId || !incomingIds.has(memory.profileId)),
+        ...restoredMemories
+      ].map((memory) => [memory.id, memory])).values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
+      setAnswers((current) => [...new Map([
+        ...current.filter((answer) => !incomingIds.has(answer.profileId)),
+        ...restoredAnswers
+      ].map((answer) => [answer.id, answer])).values()]);
+      setAssets(restoredAssets);
+      setVirtualFiles(restoredFiles);
+      setAchievementRecords(restoredAchievements);
+      const selected = restoredAssets.length >= 0
+        ? mergedProfiles.find((profile) => profile.id === data.activeProfileId) ?? mergedProfiles[0]
+        : mergedProfiles[0];
+      if (selected) {
+        await storage.setActiveProfile(selected.id);
+        setActiveProfile(selected);
+        setWorldProgress(await storage.getWorldProgress(selected.id) ?? DEFAULT_WORLD);
+        setBooted(true);
+      }
+      setBackupCandidate(null);
+      showToast('Backup restored locally. Existing records were preserved; matching IDs were updated. Cloud data was not overwritten.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Backup restore failed.');
+    } finally {
+      setBackupBusy(false);
+    }
+  }
+
   async function saveMemory(event: React.FormEvent) {
     event.preventDefault();
     if (!activeProfile || !memoryTitle.trim() || !memoryBody.trim()) return;
@@ -715,7 +842,7 @@ export default function App() {
 
         {activeApp === 'terminal' && <section className="terminal-panel"><div className="terminal-title"><span>LOCAL APP TERMINAL</span><span>NO OS SHELL ACCESS</span></div><div className="terminal-output" role="log" aria-live="polite">{terminalLines.map((line, index) => <div key={index}>{line}</div>)}</div><form className="terminal-form" onSubmit={runCommand}><label htmlFor="terminal-command">&gt;</label><input id="terminal-command" value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} placeholder="type help" autoComplete="off" /><button type="submit">EXECUTE</button></form></section>}
 
-        {activeApp === 'settings' && <section className="settings-grid"><article className="editor-panel"><div className="panel-heading">PLAYER PROFILES <span>{profiles.length} / 2</span></div>{profiles.map((profile) => <div className="profile-row" key={profile.id}><span>{profile.avatar}</span><strong>{profile.displayName}</strong><small>{profile.ownerId && profile.ownerId !== cloudUserId ? 'PAIRED PLAYER' : profile.id.slice(0, 8)}</small>{!profile.ownerId || profile.ownerId === cloudUserId ? <button onClick={() => void switchProfile(profile)}>SWITCH</button> : <small>READ-ONLY</small>}</div>)}<p className="privacy-note">Guest profiles are stored locally and can sync to this browser's anonymous cloud identity when connected. Two-account pairing is available through one-time invites. Account recovery is not implemented yet.</p></article><article className="editor-panel"><div className="panel-heading">PLAYER PAIRING <span>{pairStatus?.status?.toUpperCase() ?? 'NOT CONNECTED'}</span></div>{!cloudUserId ? <p>Cloud identity is unavailable. Pairing requires the anonymous cloud session.</p> : pairStatus?.status === 'active' ? <><p>Two accounts are paired. Private memories and answers remain private; only records marked shared are readable by the other account.</p><p className="privacy-note">Pair ID: {pairStatus.coupleId.slice(0, 8)} · {pairStatus.memberCount} members</p></> : pairStatus?.status === 'pending' ? <><p>Invite created. It can be used once by one other account. If the original code is no longer available, generate a replacement.</p><div className="invite-code">{inviteCode || 'Invite token is stored only in the creating session. Keep it safe.'}</div>{inviteCode ? <button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(inviteCode).then(() => showToast('Invite code copied.')).catch(() => showToast('Clipboard unavailable; select and copy the code.')); }}>COPY INVITE CODE</button> : <button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>GENERATE REPLACEMENT INVITE</button>}</> : <><p>Create a one-time invite for the other player, or enter an invite code received from them. No email or password is required.</p><button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>CREATE ONE-TIME INVITE</button><form className="pair-join-form" onSubmit={joinInvite}><label htmlFor="pair-code">INVITE CODE</label><input id="pair-code" value={joinCode} onChange={(event) => setJoinCode(event.target.value.toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 32))} maxLength={32} placeholder="32-character code" autoComplete="off" /><button className="primary-button" disabled={pairBusy || joinCode.length !== 32} type="submit">JOIN PAIR ↗</button></form></>}<p className="privacy-note">Invite codes are one-time, high-entropy tokens. Do not post them publicly. Anonymous sessions cannot currently be recovered if browser storage is cleared.</p></article><article className="editor-panel"><div className="panel-heading">DATA CONTROL</div><p>Records are stored locally and may sync to this browser's anonymous cloud identity. A lost anonymous session cannot currently be recovered.</p><button className="secondary-button" onClick={() => showToast('Export and recovery tools are scheduled for Phase 1.')}>EXPORT / RECOVERY</button><p className="privacy-note">Do not store passwords, account credentials, or other secrets in this application.</p></article></section>}
+        {activeApp === 'settings' && <section className="settings-grid"><article className="editor-panel"><div className="panel-heading">PLAYER PROFILES <span>{profiles.length} / 2</span></div>{profiles.map((profile) => <div className="profile-row" key={profile.id}><span>{profile.avatar}</span><strong>{profile.displayName}</strong><small>{profile.ownerId && profile.ownerId !== cloudUserId ? 'PAIRED PLAYER' : profile.id.slice(0, 8)}</small>{!profile.ownerId || profile.ownerId === cloudUserId ? <button onClick={() => void switchProfile(profile)}>SWITCH</button> : <small>READ-ONLY</small>}</div>)}<p className="privacy-note">Guest profiles are stored locally and can sync to this browser's anonymous cloud identity when connected. Two-account pairing is available through one-time invites. Account recovery is not implemented yet.</p></article><article className="editor-panel"><div className="panel-heading">PLAYER PAIRING <span>{pairStatus?.status?.toUpperCase() ?? 'NOT CONNECTED'}</span></div>{!cloudUserId ? <p>Cloud identity is unavailable. Pairing requires the anonymous cloud session.</p> : pairStatus?.status === 'active' ? <><p>Two accounts are paired. Private memories and answers remain private; only records marked shared are readable by the other account.</p><p className="privacy-note">Pair ID: {pairStatus.coupleId.slice(0, 8)} · {pairStatus.memberCount} members</p></> : pairStatus?.status === 'pending' ? <><p>Invite created. It can be used once by one other account. If the original code is no longer available, generate a replacement.</p><div className="invite-code">{inviteCode || 'Invite token is stored only in the creating session. Keep it safe.'}</div>{inviteCode ? <button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(inviteCode).then(() => showToast('Invite code copied.')).catch(() => showToast('Clipboard unavailable; select and copy the code.')); }}>COPY INVITE CODE</button> : <button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>GENERATE REPLACEMENT INVITE</button>}</> : <><p>Create a one-time invite for the other player, or enter an invite code received from them. No email or password is required.</p><button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>CREATE ONE-TIME INVITE</button><form className="pair-join-form" onSubmit={joinInvite}><label htmlFor="pair-code">INVITE CODE</label><input id="pair-code" value={joinCode} onChange={(event) => setJoinCode(event.target.value.toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 32))} maxLength={32} placeholder="32-character code" autoComplete="off" /><button className="primary-button" disabled={pairBusy || joinCode.length !== 32} type="submit">JOIN PAIR ↗</button></form></>}<p className="privacy-note">Invite codes are one-time, high-entropy tokens. Do not post them publicly. Anonymous sessions cannot currently be recovered if browser storage is cleared.</p></article><article className="editor-panel backup-panel"><div className="panel-heading">BACKUP & RESTORE <span>LOCAL DATA</span></div><p>Export a portable copy of local profiles, memories, answers, photos, audio, workspace files, achievements and world progress. Private records remain inside the backup file; store it securely.</p><div className="backup-actions"><button className="primary-button" disabled={backupBusy} onClick={() => void exportBackup()}>{backupBusy ? 'PROCESSING…' : 'EXPORT BACKUP ↓'}</button><label className="secondary-button backup-import-button">{backupBusy ? 'VALIDATING…' : 'SELECT BACKUP ↑'}<input type="file" accept=".json,application/json" disabled={backupBusy} onChange={(event) => void selectBackupFile(event)} /></label></div>{backupCandidate && <div className="backup-review"><div className="panel-heading">RESTORE REVIEW <span>VALIDATED</span></div><strong>{backupCandidate.name}</strong><div className="backup-summary"><span>{backupCandidate.data.profiles.length} profiles</span><span>{backupCandidate.data.memories.length} memories</span><span>{backupCandidate.data.answers.length} answers</span><span>{backupCandidate.data.assets.length} media files</span><span>{backupCandidate.data.virtualFiles.length} workspace files</span><span>{backupCandidate.data.achievements.length} achievements</span></div><p>Restore merges records into this browser. Existing local data is not deleted; matching IDs are updated. The operation does not upload anything to Supabase.</p><div className="backup-actions"><button className="primary-button" disabled={backupBusy} onClick={() => void restoreBackup()}>{backupBusy ? 'RESTORING…' : 'CONFIRM RESTORE'}</button><button className="secondary-button" disabled={backupBusy} onClick={() => setBackupCandidate(null)}>CANCEL</button></div></div>}<p className="privacy-note">Limits: 100 MB per backup, 75 MB combined media, 15 MB per media file. Only local player data is included; the paired player's private data is excluded. A backup is not encrypted. Keep it in a private location.</p></article></section>}
       </section>
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
