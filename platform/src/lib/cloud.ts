@@ -199,6 +199,79 @@ export async function leaveCouple(): Promise<string> {
   return data as string;
 }
 
+import type { SharedWorldPosition, WorldFragmentId } from './worldSync';
+
+export async function loadCoupleWorld(coupleId: string, userId: string): Promise<{ collected: string[]; partner: SharedWorldPosition | null }> {
+  if (!supabase) return { collected: [], partner: null };
+  const [stateResult, playerResult] = await Promise.all([
+    supabase.from('couple_world_state').select('collected_fragments').eq('couple_id', coupleId).maybeSingle(),
+    supabase.from('couple_world_players').select('user_id,profile_id,x,y,updated_at').eq('couple_id', coupleId).neq('user_id', userId).maybeSingle()
+  ]);
+  if (stateResult.error) throw stateResult.error;
+  if (playerResult.error) throw playerResult.error;
+  const row = playerResult.data;
+  return {
+    collected: stateResult.data?.collected_fragments ?? [],
+    partner: row ? {
+      userId: row.user_id,
+      profileId: row.profile_id,
+      x: row.x,
+      y: row.y,
+      updatedAt: row.updated_at
+    } : null
+  };
+}
+
+export async function collectCoupleWorldFragment(coupleId: string, fragmentId: WorldFragmentId): Promise<string[]> {
+  if (!supabase) throw new Error('Shared world is unavailable.');
+  const { data, error } = await supabase.rpc('collect_couple_world_fragment', {
+    p_couple_id: coupleId,
+    p_fragment_id: fragmentId
+  });
+  if (error) throw error;
+  return Array.isArray(data) ? data as string[] : [];
+}
+
+export async function syncCoupleWorldPosition(coupleId: string, userId: string, profileId: string, x: number, y: number): Promise<void> {
+  if (!supabase) return;
+  const { error } = await supabase.from('couple_world_players').upsert({
+    couple_id: coupleId,
+    user_id: userId,
+    profile_id: profileId,
+    zone_id: 'signal-garden',
+    x,
+    y,
+    updated_at: new Date().toISOString()
+  }, { onConflict: 'couple_id,user_id' });
+  if (error) throw error;
+}
+
+export function subscribeCoupleWorld(
+  coupleId: string,
+  userId: string,
+  onFragments: (fragments: string[]) => void,
+  onPartner: (position: SharedWorldPosition | null) => void
+): () => void {
+  if (!supabase) return () => undefined;
+  const channel = supabase.channel('couple-world-' + coupleId)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'couple_world_state', filter: 'couple_id=eq.' + coupleId }, (payload) => {
+      const row = payload.new as { collected_fragments?: string[] } | null;
+      onFragments(row?.collected_fragments ?? []);
+    })
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'couple_world_players', filter: 'couple_id=eq.' + coupleId }, (payload) => {
+      const row = payload.new as { user_id?: string; profile_id?: string; x?: number; y?: number; updated_at?: string } | null;
+      const old = payload.old as { user_id?: string } | null;
+      if (payload.eventType === 'DELETE') {
+        if (old?.user_id && old.user_id !== userId) onPartner(null);
+        return;
+      }
+      if (!row?.user_id || row.user_id === userId || !row.profile_id || !Number.isInteger(row.x) || !Number.isInteger(row.y)) return;
+      onPartner({ userId: row.user_id, profileId: row.profile_id, x: row.x!, y: row.y!, updatedAt: row.updated_at ?? new Date().toISOString() });
+    })
+    .subscribe();
+  return () => { void supabase.removeChannel(channel); };
+}
+
 export async function rotateCoupleInvite(inviteCode: string): Promise<string> {
   if (!supabase) throw new Error('Cloud sync is unavailable.');
   const { data, error } = await supabase.rpc('rotate_couple_invite', { p_invite_code: inviteCode });
