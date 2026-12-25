@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { buildBackup, parseBackup } from './backup';
+import type { BackupData } from './backup';
+
+const sample: BackupData = {
+  profiles: [{ id: 'p1', displayName: 'One', avatar: '✦', createdAt: '2026-12-25T00:00:00.000Z' }],
+  memories: [{ id: 'm1', profileId: 'p1', title: 'Memory', body: 'A moment', category: 'Journal', visibility: 'private', createdAt: '2026-12-25T00:00:00.000Z' }],
+  answers: [{ id: 'p1:q1', profileId: 'p1', questionId: 'q1', answer: 'Ocean', visibility: 'shared', updatedAt: '2026-12-25T00:00:00.000Z' }],
+  assets: [{ id: 'a1', profileId: 'p1', name: 'photo.png', mimeType: 'image/png', size: 4, createdAt: '2026-12-25T00:00:00.000Z', blob: new Blob(['test'], { type: 'image/png' }) }],
+  virtualFiles: [{ id: 'f1', profileId: 'p1', name: 'note.txt', content: 'hello', updatedAt: '2026-12-25T00:00:00.000Z' }],
+  achievements: [{ id: 'p1:first-memory', profileId: 'p1', achievementId: 'first-memory', unlockedAt: '2026-12-25T00:00:00.000Z' }],
+  worldProgress: [{ profileId: 'p1', progress: { x: 3, y: 2, collected: ['memory-shard'], questComplete: false } }],
+  activeProfileId: 'p1'
+};
+
+describe('LOVE.EXE local backup format', () => {
+  it('round-trips local records and binary media', async () => {
+    const json = await buildBackup(sample);
+    const restored = await parseBackup(json);
+    expect(restored.profiles).toEqual(sample.profiles);
+    expect(restored.memories).toEqual(sample.memories);
+    expect(restored.answers).toEqual(sample.answers);
+    expect(restored.virtualFiles).toEqual(sample.virtualFiles);
+    expect(restored.achievements).toEqual(sample.achievements);
+    expect(restored.worldProgress).toEqual(sample.worldProgress);
+    expect(restored.activeProfileId).toBe('p1');
+    expect(await restored.assets[0].blob.text()).toBe('test');
+    expect(restored.assets[0].mimeType).toBe('image/png');
+  });
+
+  it('does not export paired-player-owned profiles', async () => {
+    await expect(buildBackup({
+      ...sample,
+      profiles: [{ ...sample.profiles[0], ownerId: 'paired-owner' }]
+    })).rejects.toThrow(/owned by this browser identity/);
+  });
+
+  it('rejects unknown versions and invalid JSON', async () => {
+    await expect(parseBackup('{')).rejects.toThrow(/valid JSON/);
+    await expect(parseBackup(JSON.stringify({ format: 'LOVE.EXE BACKUP', version: 99, data: {} }))).rejects.toThrow(/Unsupported backup/);
+  });
+
+  it('rejects records attached to profiles that are not in the backup', async () => {
+    const json = await buildBackup(sample);
+    const altered = JSON.parse(json) as { data: { memories: Array<{ profileId: string }> } };
+    altered.data.memories[0].profileId = 'unknown-profile';
+    await expect(parseBackup(JSON.stringify(altered))).rejects.toThrow(/not associated/);
+  });
+
+  it('rejects corrupted media payloads', async () => {
+    const json = await buildBackup(sample);
+    const altered = JSON.parse(json) as { data: { assets: Array<{ data: string }> } };
+    altered.data.assets[0].data = 'not-base64!';
+    await expect(parseBackup(JSON.stringify(altered))).rejects.toThrow(/invalid or oversized media/);
+  });
+});
