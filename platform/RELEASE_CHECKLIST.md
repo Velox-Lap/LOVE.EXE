@@ -25,7 +25,7 @@ This checklist separates automated evidence from checks that require a real Supa
 - [ ] Verify explicitly shared records are readable only while the pair is active.
 - [ ] Verify message send, realtime receive, sender-only deletion and voice-note playback across both sessions.
 - [ ] Verify media upload, explicit sharing, download and deletion across both sessions.
-- [ ] Verify partner positions and shared quest progress synchronize; verify former members cannot read or modify shared state.
+- [ ] Verify partner positions, zone collectibles and quest completion synchronize across all three campaign zones; verify former members cannot read or modify shared state.
 - [ ] Unpair, then verify shared access is revoked while each owner's private records remain available to that owner.
 - [ ] Restore an encrypted backup on a separate browser/device and verify the expected local records and media.
 - [ ] Confirm users understand that backup restore migrates app data only. It does not recover or transfer an anonymous Supabase identity.
@@ -50,7 +50,7 @@ This checklist separates automated evidence from checks that require a real Supa
 - Anonymous Supabase sessions cannot be recovered after browser storage is cleared. Verified-account linking and secure cloud-identity transfer are not implemented.
 - Encrypted local backups contain only local app records and media; they do not contain Supabase credentials or cloud identity tokens.
 - Browser reminders run only while the app is open. Push/background notifications are not implemented.
-- Pixel World is currently a single-zone co-op prototype, not a full multi-zone RPG.
+- Pixel World currently includes a three-zone co-op campaign; larger world regions, additional side quests and deeper branching outcomes remain future expansion work.
 - AI integration is not configured; the app must not pretend that simulated output is a real AI service.
 - Code Studio is an editor and does not execute arbitrary code.
 - Preview deployment and physical-device QA remain separate from GitHub Actions acceptance tests.
