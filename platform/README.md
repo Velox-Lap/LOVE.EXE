@@ -45,7 +45,6 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - Playable Signal Sequence with easy/normal/hard difficulty, six-pair Memory Match, and a synthetic cybersecurity log-analysis challenge.
 - Persistent top-down Pixel World with keyboard and touch controls, three shared collectible fragments, NPC interaction, per-player local saves and checkpoint/return controls that preserve progress, realtime paired-player positions and server-validated co-op quest state.
 - Checkpoints are profile-scoped local saves; restoring a checkpoint changes position only and preserves collected fragments and quest completion. Optional checkpoint metadata remains backward-compatible with older world saves and is validated on encrypted-backup import.
-- Checkpoints are profile-scoped local saves; restoring a checkpoint changes position only and preserves collected fragments and quest completion. Optional checkpoint metadata remains backward-compatible with older world saves and is validated on encrypted-backup import.
 - App-scoped terminal interface; no OS shell, device filesystem access or real third-party network scanning.
 - Responsive dark sci-fi interface.
 
@@ -53,7 +52,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 - A browser's anonymous Supabase identity is not the same as a verified person. Two local profiles on one browser share that identity.
 - Cross-device pairing connects two anonymous browser identities. It does not provide account recovery.
-- Clearing browser storage can permanently remove the anonymous session and local media. Anonymous identity recovery and identity transfer are not implemented; encrypted backup/restore is the available manual migration path.
+- Clearing browser storage can permanently remove the anonymous session and local media. Anonymous identity recovery and identity transfer are not implemented. Encrypted backup/restore migrates the app's local records and media only; it does not transfer or recover a Supabase login session or cloud identity. The receiving browser uses its own anonymous identity.
 - Media Gallery stores every file locally in IndexedDB first. When cloud sync is connected, files up to 6 MB can also upload to a private Supabase Storage bucket; sharing is opt-in and restricted to the active paired account. Larger files remain local.
 - Text memories and question answers can sync to Supabase. Only records explicitly marked shared are readable by the paired account.
 - Paired player profile names are visible for identification. Private memories and private answers are not returned by the shared-read policies.
@@ -61,11 +60,13 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 ## Current verification scope
 
-Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Memory Match deck integrity and pair evaluation, Pixel World movement, map boundaries, collectible progression, checkpoint save/return semantics, event date arithmetic (including leap days), encrypted backup round trips and passphrase validation, strict voice-message marker validation, and IndexedDB CRUD for profiles, memories, answers, media, virtual files, events and world saves. Supabase RLS tests use synthetic users inside rolled-back transactions to verify private media isolation, shared media reads, write/delete denial for the paired account, unpair access revocation, active-pair world state reads, partner position visibility and former-member access denial. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, shared media playback, realtime player movement/fragment collection and mobile layouts.
+Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Memory Match deck integrity and pair evaluation, Pixel World movement, map boundaries, collectible progression, checkpoint save/return semantics, event date arithmetic (including leap days), encrypted backup round trips and passphrase validation, strict voice-message marker validation, and IndexedDB CRUD for profiles, memories, answers, media, virtual files, events and world saves. Chromium acceptance also verifies encrypted backup export followed by restore in a separate isolated browser context. Supabase RLS tests use synthetic users inside rolled-back transactions to verify private media isolation, shared media reads, write/delete denial for the paired account, unpair access revocation, active-pair world state reads, partner position visibility and former-member access denial. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, shared media playback, realtime player movement/fragment collection and mobile layouts.
 
 ## Remaining development work
 
-- Account recovery and secure identity transfer.
+- Verified-account linking, anonymous identity recovery and secure cloud-identity transfer. These require a deliberate authentication design and provider configuration; encrypted backup restore is not a substitute for cloud-session recovery.
+- Full two-device acceptance with two independent Supabase sessions, including invite consumption, realtime messaging, shared media and unpair revocation.
+- Preview deployment and manual release QA on physical devices, keyboard-only navigation, screen readers and rollback verification.
 - Larger multi-zone RPG, branching NPC dialogue, additional quests, save slots and richer story progression; the current co-op Signal Garden is a single-zone prototype.
 - Sandboxed code execution, advanced database query console and additional virtual desktop utilities.
 - Optional AI integrations and external notifications; these require explicit provider credentials and configuration.
