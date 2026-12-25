@@ -27,6 +27,28 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('keeps the workspace inside common desktop, tablet and mobile viewports', async ({ page }) => {
+    await bootAsGuest(page);
+    const viewports = [
+      { width: 1920, height: 1080 },
+      { width: 1366, height: 768 },
+      { width: 820, height: 1180 },
+      { width: 390, height: 844 },
+      { width: 320, height: 720 }
+    ];
+
+    for (const viewport of viewports) {
+      await page.setViewportSize(viewport);
+      const dimensions = await page.evaluate(() => ({
+        viewport: window.innerWidth,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth
+      }));
+      expect(dimensions.document, JSON.stringify({ ...dimensions, target: viewport })).toBeLessThanOrEqual(viewport.width);
+      expect(dimensions.body, JSON.stringify({ ...dimensions, target: viewport })).toBeLessThanOrEqual(viewport.width);
+    }
+  });
+
   test('navigates the main product sections and displays their primary content', async ({ page }) => {
     await bootAsGuest(page);
 
