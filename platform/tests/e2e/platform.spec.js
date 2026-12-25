@@ -49,6 +49,31 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     }
   });
 
+  test('keeps core feature pages free of horizontal overflow on narrow and wide screens', async ({ page }) => {
+    await bootAsGuest(page);
+    const viewports = [
+      { width: 320, height: 720 },
+      { width: 390, height: 844 },
+      { width: 820, height: 1180 },
+      { width: 1366, height: 768 }
+    ];
+    const sections = ['Events & Reminders', 'Media Gallery', 'Pixel World', 'Arcade Lab', 'System Settings'];
+
+    for (const section of sections) {
+      await page.getByRole('button', { name: new RegExp(section, 'i') }).click();
+      for (const viewport of viewports) {
+        await page.setViewportSize(viewport);
+        const dimensions = await page.evaluate(() => ({
+          viewport: window.innerWidth,
+          document: document.documentElement.scrollWidth,
+          body: document.body.scrollWidth
+        }));
+        expect(dimensions.document, section + ' ' + JSON.stringify({ ...dimensions, target: viewport })).toBeLessThanOrEqual(viewport.width);
+        expect(dimensions.body, section + ' ' + JSON.stringify({ ...dimensions, target: viewport })).toBeLessThanOrEqual(viewport.width);
+      }
+    }
+  });
+
   test('navigates the main product sections and displays their primary content', async ({ page }) => {
     await bootAsGuest(page);
 
