@@ -24,6 +24,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 - Accountless guest onboarding with up to two local profiles per browser identity.
 - IndexedDB persistence for profiles, written memories, question answers and local media.
+- Versioned JSON backup and restore for local profiles, memories, answers, media, virtual files, achievements and world progress; imports are validated, reviewed, merged transactionally and never delete existing records.
 - Supabase anonymous authentication and cloud sync when configured and enabled.
 - 200 categorized prompts across ten categories.
 - Free-text, single-choice, multi-choice, visual image-choice, scale and ranking answer controls.
@@ -68,4 +69,11 @@ Automated tests cover question-bank integrity, supported answer schemas, sequenc
 - Larger pixel RPG world, branching NPC dialogue, more quests, save slots and co-op.
 - Sandboxed code execution, advanced database query console and additional virtual desktop utilities.
 - Real AI integrations or external notifications.
-- Export/import and backup tooling.
+- Cloud media upload and cross-device media sharing.
+- Account recovery, unpairing, and identity transfer.
+- Realtime co-op world and synchronized multiplayer.
+- Voice-message recording and attachment sharing.
+- Larger pixel RPG world, branching NPC dialogue, more quests, save slots and co-op.
+- Sandboxed code execution, advanced database query console and additional virtual desktop utilities.
+- Real AI integrations or external notifications.
+
