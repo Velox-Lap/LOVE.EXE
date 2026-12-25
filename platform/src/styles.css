@@ -258,6 +258,11 @@ button, input, textarea, select {
 @media(max-width:540px){.voice-tools{align-items:stretch;flex-direction:column}.voice-tools button{width:100%}.chat-voice audio{width:100%}}
 
 
+/* Events and in-app reminder calendar */
+.events-page{display:grid;gap:16px}.event-editor{gap:11px}.event-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px}.event-form-grid label{display:grid;gap:7px;color:var(--muted);font:8px var(--mono);letter-spacing:.08em}.event-form-grid input,.event-form-grid select{width:100%;min-width:0;min-height:42px;padding:10px;border:1px solid #29445d;background:#061321;color:#e6f2ff;font:11px var(--mono)}.event-reminder-toggle{display:flex;align-items:center;gap:9px;color:#b9cddd;font-size:11px}.event-reminder-toggle input{width:18px;height:18px;accent-color:var(--cyan)}.events-list{display:grid;gap:10px}.event-card{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(120px,.7fr) auto;gap:12px;align-items:center;padding:15px;border:1px solid var(--line);background:#0b1d2e}.event-card-main{min-width:0}.event-card-meta{display:flex;flex-wrap:wrap;gap:9px;color:var(--cyan);font:8px var(--mono);letter-spacing:.08em}.event-card h3{margin:8px 0 5px;font-size:15px;overflow-wrap:anywhere}.event-card p{margin:0;color:var(--muted);font-size:10px}.event-countdown{display:grid;gap:5px;text-align:center}.event-countdown strong{color:var(--cyan);font:16px var(--mono)}.event-countdown span{color:var(--muted);font:8px var(--mono)}.event-card-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px}.event-card-actions button{min-height:36px;padding:8px 10px;font-size:8px}
+@media(max-width:760px){.event-form-grid{grid-template-columns:1fr}.event-card{grid-template-columns:minmax(0,1fr) auto}.event-card-actions{grid-column:1/-1;justify-content:flex-start}.event-countdown{text-align:right}}
+@media(max-width:420px){.event-card{grid-template-columns:1fr}.event-countdown{text-align:left}.event-card-actions{display:grid;grid-template-columns:1fr 1fr}.event-card-actions button{width:100%}}
+
 /* Explicit destructive action affordance */
 .danger-button{border-color:#76414c!important;color:#ffc0cc!important;background:#24131d!important}
 .danger-button:hover:not(:disabled){border-color:#b95b70!important;background:#321824!important}
