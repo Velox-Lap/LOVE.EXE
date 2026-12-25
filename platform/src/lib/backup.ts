@@ -1,6 +1,6 @@
 import type { AchievementRecord, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
 import { isValidDateOnly, isValidEventKind, isValidEventRecurrence } from './events';
-import { isWorldZoneId } from './worldContent';
+import { isWorldZoneId, WORLD_ZONE_BY_ID, WORLD_ZONES } from './worldContent';
 import type { WorldZoneId } from './worldContent';
 
 export type BackupData = {
@@ -235,12 +235,15 @@ export async function parseBackup(json: string, passphrase?: string): Promise<Ba
       ? 'signal-garden'
       : (entry.zoneId ?? rawProgress.zoneId);
     if (!isWorldZoneId(zoneId) || (rawProgress.zoneId !== undefined && rawProgress.zoneId !== zoneId)) throw new Error('Backup contains an invalid world zone.');
-    if (!Number.isInteger(rawProgress.x) || Number(rawProgress.x) < 0 || Number(rawProgress.x) > 11 || !Number.isInteger(rawProgress.y) || Number(rawProgress.y) < 0 || Number(rawProgress.y) > 7 || !Array.isArray(rawProgress.collected) || rawProgress.collected.length > 20 || rawProgress.collected.some((id) => !isString(id, 64)) || typeof rawProgress.questComplete !== 'boolean') throw new Error('Backup contains invalid world progress.');
+    const zoneItemIds = new Set<string>(WORLD_ZONE_BY_ID[zoneId].items.map((item) => item.id));
+    if (!Number.isInteger(rawProgress.x) || Number(rawProgress.x) < 0 || Number(rawProgress.x) > 11 || !Number.isInteger(rawProgress.y) || Number(rawProgress.y) < 0 || Number(rawProgress.y) > 7 || !Array.isArray(rawProgress.collected) || rawProgress.collected.length > 20 || rawProgress.collected.some((id) => !isString(id, 64) || !zoneItemIds.has(id)) || typeof rawProgress.questComplete !== 'boolean') throw new Error('Backup contains invalid world progress.');
     if (rawProgress.checkpoint !== undefined && (!isRecord(rawProgress.checkpoint) || !Number.isInteger(rawProgress.checkpoint.x) || Number(rawProgress.checkpoint.x) < 0 || Number(rawProgress.checkpoint.x) > 11 || !Number.isInteger(rawProgress.checkpoint.y) || Number(rawProgress.checkpoint.y) < 0 || Number(rawProgress.checkpoint.y) > 7)) throw new Error('Backup contains an invalid world checkpoint.');
+    const rewardIds = new Set<string>(WORLD_ZONES.map((zone) => zone.quest.reward.id));
     const inventory = rawProgress.inventory === undefined ? [] : rawProgress.inventory;
-    if (!Array.isArray(inventory) || inventory.length > 50 || inventory.some((id) => !isString(id, 80))) throw new Error('Backup contains an invalid world inventory.');
+    if (!Array.isArray(inventory) || inventory.length > 50 || inventory.some((id) => !isString(id, 80) || !rewardIds.has(id))) throw new Error('Backup contains an invalid world inventory.');
     const dialogueChoices = rawProgress.dialogueChoices === undefined ? {} : rawProgress.dialogueChoices;
-    if (!isRecord(dialogueChoices) || Object.keys(dialogueChoices).length > 50 || Object.entries(dialogueChoices).some(([key, value]) => !isString(key, 80) || !isString(value, 80))) throw new Error('Backup contains invalid world dialogue choices.');
+    const allowedChoices = new Set<string>(WORLD_ZONE_BY_ID[zoneId].npc.choices.map((choice) => choice.id));
+    if (!isRecord(dialogueChoices) || Object.keys(dialogueChoices).length > 50 || Object.entries(dialogueChoices).some(([key, value]) => !isString(key, 80) || key !== WORLD_ZONE_BY_ID[zoneId].npc.id || !isString(value, 80) || !allowedChoices.has(value))) throw new Error('Backup contains invalid world dialogue choices.');
     const progress = { ...rawProgress, zoneId, inventory, dialogueChoices } as unknown as WorldProgress;
     return { profileId: entry.profileId, zoneId, progress };
   });
