@@ -230,6 +230,7 @@ export async function parseBackup(json: string, passphrase?: string): Promise<Ba
     if (!isRecord(entry) || !isString(entry.profileId, 128) || !profileIds.has(entry.profileId) || !isRecord(entry.progress)) throw new Error('Backup contains invalid world progress.');
     const progress = entry.progress;
     if (!Number.isInteger(progress.x) || Number(progress.x) < 0 || Number(progress.x) > 11 || !Number.isInteger(progress.y) || Number(progress.y) < 0 || Number(progress.y) > 7 || !Array.isArray(progress.collected) || progress.collected.some((id) => !isString(id, 64)) || typeof progress.questComplete !== 'boolean') throw new Error('Backup contains invalid world progress.');
+    if (progress.checkpoint !== undefined && (!isRecord(progress.checkpoint) || !Number.isInteger(progress.checkpoint.x) || Number(progress.checkpoint.x) < 0 || Number(progress.checkpoint.x) > 11 || !Number.isInteger(progress.checkpoint.y) || Number(progress.checkpoint.y) < 0 || Number(progress.checkpoint.y) > 7)) throw new Error('Backup contains an invalid world checkpoint.');
     return { profileId: entry.profileId, progress: progress as unknown as WorldProgress };
   });
   if (memories.length > 2000 || answers.length > 2000 || virtualFiles.length > 200 || achievements.length > 100 || events.length > 500 || worldProgress.length > 2) throw new Error('Backup exceeds a supported record limit.');
