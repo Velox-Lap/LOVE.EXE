@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import type { CoupleMessage, MemoryRecord, PlayerProfile, QuestionAnswer } from '../types';
+import type { CoupleMessage, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer } from '../types';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const publishableKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -79,6 +79,96 @@ export async function syncAnswer(answer: QuestionAnswer, ownerId: string): Promi
     visibility: answer.visibility, updated_at: answer.updatedAt
   }, { onConflict: 'profile_id,question_id' });
   if (error) throw error;
+}
+
+const CLOUD_STANDARD_UPLOAD_LIMIT = 6 * 1024 * 1024;
+
+function mediaExtension(mimeType: string): string {
+  const known: Record<string, string> = {
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+    'image/avif': 'avif', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac',
+    'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/ogg': 'ogg', 'audio/webm': 'webm'
+  };
+  return known[mimeType.toLowerCase()] ?? 'media';
+}
+
+export async function uploadCloudMedia(asset: MediaAsset, ownerId: string): Promise<Pick<MediaAsset, 'ownerId' | 'visibility' | 'bucketId' | 'objectPath'>> {
+  if (!supabase) throw new Error('Cloud media is unavailable.');
+  if (asset.size > CLOUD_STANDARD_UPLOAD_LIMIT) throw new Error('Cloud sync currently supports media up to 6 MB per file. The original remains saved on this device.');
+  if (!(asset.mimeType.startsWith('image/') || asset.mimeType.startsWith('audio/'))) throw new Error('Only image and audio media can be synced.');
+  const bucketId = 'love-media';
+  const objectPath = ownerId + '/' + asset.profileId + '/' + asset.id + '.' + mediaExtension(asset.mimeType);
+  const { error: uploadError } = await supabase.storage.from(bucketId).upload(objectPath, asset.blob, {
+    contentType: asset.mimeType,
+    cacheControl: '3600',
+    upsert: false
+  });
+  if (uploadError) throw uploadError;
+  const { error: recordError } = await supabase.from('media_assets').insert({
+    id: asset.id,
+    owner_id: ownerId,
+    profile_id: asset.profileId,
+    couple_id: null,
+    bucket_id: bucketId,
+    object_path: objectPath,
+    original_name: asset.name,
+    mime_type: asset.mimeType,
+    size_bytes: asset.size,
+    visibility: 'private'
+  });
+  if (recordError) {
+    await supabase.storage.from(bucketId).remove([objectPath]).catch(() => undefined);
+    throw recordError;
+  }
+  return { ownerId, visibility: 'private', bucketId, objectPath };
+}
+
+export async function loadCloudMedia(): Promise<MediaAsset[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase.from('media_assets')
+    .select('id,owner_id,profile_id,couple_id,bucket_id,object_path,original_name,mime_type,size_bytes,visibility,created_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw error;
+  const downloaded = await Promise.all((data ?? []).map(async (row) => {
+    const { data: blob, error: downloadError } = await supabase!.storage.from(row.bucket_id).download(row.object_path);
+    if (downloadError || !blob) return null;
+    return {
+      id: row.id,
+      profileId: row.profile_id,
+      name: row.original_name,
+      mimeType: row.mime_type,
+      size: Number(row.size_bytes),
+      createdAt: row.created_at,
+      blob,
+      ownerId: row.owner_id,
+      coupleId: row.couple_id ?? undefined,
+      bucketId: row.bucket_id,
+      objectPath: row.object_path,
+      visibility: row.visibility as 'private' | 'shared'
+    } satisfies MediaAsset;
+  }));
+  return downloaded.filter((item): item is MediaAsset => item !== null);
+}
+
+export async function updateCloudMediaVisibility(assetId: string, visibility: 'private' | 'shared', coupleId: string | null): Promise<void> {
+  if (!supabase) throw new Error('Cloud media is unavailable.');
+  if (visibility === 'shared' && !coupleId) throw new Error('An active pair is required before sharing media.');
+  const { data, error } = await supabase.from('media_assets')
+    .update({ visibility, couple_id: visibility === 'shared' ? coupleId : null })
+    .eq('id', assetId)
+    .select('id')
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Media visibility was not changed. Check your connection and ownership.');
+}
+
+export async function deleteCloudMedia(assetId: string, bucketId: string, objectPath: string): Promise<void> {
+  if (!supabase) throw new Error('Cloud media is unavailable.');
+  const { error: objectError } = await supabase.storage.from(bucketId).remove([objectPath]);
+  if (objectError) throw objectError;
+  const { error: recordError } = await supabase.from('media_assets').delete().eq('id', assetId);
+  if (recordError) throw recordError;
 }
 
 export type CoupleStatus = { coupleId: string; status: 'pending' | 'active' | 'closed'; memberCount: number };
