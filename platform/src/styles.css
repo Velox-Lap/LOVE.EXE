@@ -268,3 +268,12 @@ button, input, textarea, select {
 .backup-passphrase-field input{width:100%;min-width:0;min-height:42px;padding:10px 12px;border:1px solid #29445d;border-radius:2px;background:#061321;color:#e6f2ff;font:12px var(--mono)}
 .backup-passphrase-field input:focus{outline:2px solid #3b92ab;outline-offset:2px}
 .backup-passphrase-field small{color:var(--muted);font:9px/1.6 var(--mono);letter-spacing:0}
+
+
+/* Co-op Signal Garden presence */
+.partner-tile{position:relative;z-index:1;outline:1px solid #8a77d6;outline-offset:-3px;background:rgba(92,75,155,.22)!important}
+.partner-tile span{filter:drop-shadow(0 0 5px rgba(166,145,255,.8))}
+.world-presence{display:flex;align-items:center;gap:8px;margin-top:12px;padding:9px 10px;border:1px solid var(--line);background:rgba(8,20,34,.8);font:8px var(--mono);letter-spacing:.06em;color:var(--muted)}
+.presence-dot{width:7px;height:7px;border-radius:50%;background:#748498;box-shadow:0 0 0 3px rgba(116,132,152,.12);flex:0 0 auto}
+.presence-dot.online{background:#61d6a5;box-shadow:0 0 0 3px rgba(97,214,165,.12),0 0 10px rgba(97,214,165,.5)}
+.world-counter small{display:block;margin-top:5px;color:var(--cyan);font:8px var(--mono);letter-spacing:.08em}
