@@ -116,6 +116,11 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     await expect(page.getByRole('heading', { name: 'Sample anniversary' })).toBeVisible();
     await expect(page.getByText('REPEATS YEARLY')).toBeVisible();
     await expect(page.getByRole('button', { name: 'REMINDER ON' })).toBeVisible();
+    await page.getByRole('button', { name: 'EDIT Sample anniversary' }).click();
+    await page.getByLabel('EVENT TITLE').fill('Updated anniversary');
+    await page.getByRole('button', { name: 'UPDATE EVENT' }).click();
+    await expect(page.getByRole('heading', { name: 'Updated anniversary' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Sample anniversary' })).toHaveCount(0);
   });
 
   test('creates a local memory and exposes encrypted backup controls', async ({ page }) => {
