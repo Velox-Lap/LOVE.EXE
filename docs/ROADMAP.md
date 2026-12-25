@@ -40,7 +40,7 @@ Last reviewed: 2026-12-25
 - [ ] Inventory and checkpoint systems.
 - [ ] Multiple regions/zones with persistent zone transitions.
 - [ ] Branching NPC dialogue, quest chains and main/optional endings.
-- [ ] Finish quest state only after returning to the beacon; current story remains a compact prototype.
+- [x] Quest completion now requires recovering all fragments and interacting at the central beacon; the broader story remains a compact prototype.
 
 ## Phase 4 — Mini-games and labs
 - [x] Signal Sequence memory challenge.
