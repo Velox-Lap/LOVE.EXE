@@ -75,7 +75,7 @@ describe('IndexedDB persistence', () => {
     expect(await storage.listVirtualFiles()).toEqual([file]);
     expect(await storage.listAchievements()).toEqual([achievement]);
     expect((await storage.listEvents()).map((item) => item.title)).toEqual(['Anniversary']);
-    expect(await storage.getWorldProgress(profile.id)).toEqual(progress);
+    expect(await storage.getWorldProgress(profile.id)).toEqual({ ...progress, zoneId: 'signal-garden' });
     expect(await storage.getActiveProfile()).toBe(profile.id);
   });
 
@@ -93,10 +93,22 @@ describe('IndexedDB persistence', () => {
     expect(await storage.listAchievements()).toEqual([record]);
   });
 
+  it('keeps independent local saves for every campaign zone', async () => {
+    const garden: WorldProgress = { zoneId: 'signal-garden', x: 6, y: 3, collected: ['memory-shard'], questComplete: true, inventory: ['memory-seed'], dialogueChoices: { nova: 'garden-hint' } };
+    const ruins: WorldProgress = { zoneId: 'neon-ruins', x: 9, y: 2, collected: ['rust-key'], questComplete: false, inventory: [], dialogueChoices: { echo: 'ruins-route' } };
+    await storage.saveWorldProgress('p1', garden);
+    await storage.saveWorldProgress('p1', ruins);
+    expect(await storage.getWorldProgress('p1', 'signal-garden')).toEqual(garden);
+    expect(await storage.getWorldProgress('p1', 'neon-ruins')).toEqual(ruins);
+    expect(await storage.getWorldProgress('p1', 'aurora-archive')).toBeNull();
+    expect(await storage.listWorldProgress('p1')).toHaveLength(2);
+    expect(await storage.getWorldProgress('p2', 'neon-ruins')).toBeNull();
+  });
+
   it('persists world progress per player', async () => {
     const progress: WorldProgress = { x: 7, y: 4, collected: ['memory-shard'], questComplete: false };
     await storage.saveWorldProgress('p1', progress);
-    expect(await storage.getWorldProgress('p1')).toEqual(progress);
+    expect(await storage.getWorldProgress('p1')).toEqual({ ...progress, zoneId: 'signal-garden' });
     expect(await storage.getWorldProgress('p2')).toBeNull();
   });
 });
