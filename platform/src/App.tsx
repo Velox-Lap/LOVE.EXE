@@ -129,6 +129,19 @@ export default function App() {
   const [labChoice, setLabChoice] = useState('');
   const [labSolved, setLabSolved] = useState(false);
 
+  useEffect(() => () => {
+    if (voiceTimerRef.current !== null) window.clearTimeout(voiceTimerRef.current);
+    const recorder = recorderRef.current;
+    if (recorder) {
+      recorder.ondataavailable = null;
+      recorder.onerror = null;
+      recorder.onstop = null;
+      if (recorder.state !== 'inactive') recorder.stop();
+    }
+    recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
+    recordingStreamRef.current = null;
+  }, []);
+
   useEffect(() => {
     let mounted = true;
     async function initialize() {
