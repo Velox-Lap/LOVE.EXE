@@ -70,7 +70,22 @@ export const storage = {
       for (const item of data.profiles) tx.objectStore(PROFILE_STORE).put(item);
       for (const item of data.memories) tx.objectStore(MEMORY_STORE).put(item);
       for (const item of data.answers) tx.objectStore(ANSWER_STORE).put(item);
-      for (const item of data.assets) tx.objectStore(ASSET_STORE).put(item);
+      const assetStore = tx.objectStore(ASSET_STORE);
+      for (const item of data.assets) {
+        const existingRequest = assetStore.get(item.id);
+        existingRequest.onsuccess = () => {
+          const existing = existingRequest.result as MediaAsset | undefined;
+          const keepCloudLink = existing?.profileId === item.profileId && Boolean(existing.ownerId && existing.objectPath && existing.bucketId);
+          assetStore.put(keepCloudLink ? {
+            ...item,
+            ownerId: existing!.ownerId,
+            coupleId: existing!.coupleId,
+            bucketId: existing!.bucketId,
+            objectPath: existing!.objectPath,
+            visibility: existing!.visibility
+          } : item);
+        };
+      }
       for (const item of data.virtualFiles) tx.objectStore(FILE_STORE).put(item);
       for (const item of data.achievements) tx.objectStore(ACHIEVEMENT_STORE).put(item);
       for (const item of data.worldProgress) tx.objectStore(META_STORE).put({ key: 'world:' + item.profileId, value: item.progress });
