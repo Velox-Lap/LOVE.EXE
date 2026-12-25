@@ -105,7 +105,7 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
     void Promise.all(WORLD_ZONES.map((item) => loadCoupleWorld(coupleId, cloudUserId, item.id)))
       .then((states) => {
         if (!active) return;
-        const completed = WORLD_ZONES.filter((item, index) => states[index].questComplete).map((item) => item.id);
+        const completed = WORLD_ZONES.filter((_, index) => states[index].questComplete).map((item) => item.id);
         setSharedCompletedZones(completed);
       })
       .catch(() => {
@@ -207,9 +207,9 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
     if (!activeProfile) return;
     const result = stepWorld({ ...worldProgress, collected: worldItems }, dx, dy, {
       width: 12,
-      height: zone.height ?? WORLD_HEIGHT,
+      height: WORLD_HEIGHT,
       blocked: new Set(zone.blocked),
-      items: zone.items
+      items: [...zone.items]
     });
     if (result.progress.x === worldProgress.x && result.progress.y === worldProgress.y) return;
     const next = {
