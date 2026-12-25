@@ -1,19 +1,32 @@
+import { WORLD_ITEM_IDS, WORLD_ZONE_IDS } from './worldContent';
+import type { WorldItemId, WorldZoneId } from './worldContent';
+
 export const WORLD_FRAGMENT_IDS = ['memory-shard', 'signal-core', 'dream-fragment'] as const;
 export type WorldFragmentId = (typeof WORLD_FRAGMENT_IDS)[number];
-export type SharedWorldPosition = { userId: string; profileId: string; x: number; y: number; updatedAt: string };
+export type SharedWorldPosition = { userId: string; profileId: string; zoneId: WorldZoneId; x: number; y: number; updatedAt: string };
 
-const WORLD_FRAGMENT_SET = new Set<string>(WORLD_FRAGMENT_IDS);
+const WORLD_ITEM_SET = new Set<string>(WORLD_ITEM_IDS);
 
-export function mergeWorldFragments(...collections: readonly string[][]): string[] {
-  const merged = new Set<WorldFragmentId>();
+export function mergeWorldItems(...collections: readonly string[][]): WorldItemId[] {
+  const merged = new Set<WorldItemId>();
   for (const collection of collections) {
-    for (const fragment of collection) {
-      if (WORLD_FRAGMENT_SET.has(fragment)) merged.add(fragment as WorldFragmentId);
+    for (const item of collection) {
+      if (WORLD_ITEM_SET.has(item)) merged.add(item as WorldItemId);
     }
   }
-  return WORLD_FRAGMENT_IDS.filter((fragment) => merged.has(fragment));
+  return WORLD_ITEM_IDS.filter((item) => merged.has(item));
 }
 
-export function isValidWorldPosition(x: unknown, y: unknown): x is number {
-  return Number.isInteger(x) && Number.isInteger(y) && Number(x) >= 0 && Number(x) < 12 && Number(y) >= 0 && Number(y) < 8;
+/** Backward-compatible alias used by legacy Signal Garden saves. */
+export function mergeWorldFragments(...collections: readonly string[][]): WorldFragmentId[] {
+  const valid = new Set<string>(WORLD_FRAGMENT_IDS);
+  return mergeWorldItems(...collections).filter((item) => valid.has(item)) as WorldFragmentId[];
+}
+
+export function isValidWorldZone(value: unknown): value is WorldZoneId {
+  return typeof value === 'string' && (WORLD_ZONE_IDS as readonly string[]).includes(value);
+}
+
+export function isValidWorldPosition(x: unknown, y: unknown, width = 12, height = 8): x is number {
+  return Number.isInteger(x) && Number.isInteger(y) && Number(x) >= 0 && Number(x) < width && Number(y) >= 0 && Number(y) < height;
 }
