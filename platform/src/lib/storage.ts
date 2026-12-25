@@ -94,18 +94,41 @@ export const storage = {
       for (const item of data.virtualFiles) tx.objectStore(FILE_STORE).put(item);
       for (const item of data.achievements) tx.objectStore(ACHIEVEMENT_STORE).put(item);
       for (const item of data.events) tx.objectStore(EVENT_STORE).put(item);
-      for (const item of data.worldProgress) tx.objectStore(META_STORE).put({ key: 'world:' + item.profileId, value: item.progress });
+      for (const item of data.worldProgress) {
+        const zoneId = item.zoneId ?? item.progress.zoneId ?? 'signal-garden';
+        const progress = { ...item.progress, zoneId };
+        tx.objectStore(META_STORE).put({ key: 'world:' + item.profileId + ':' + zoneId, value: progress });
+        if (zoneId === 'signal-garden') tx.objectStore(META_STORE).put({ key: 'world:' + item.profileId, value: progress });
+      }
       if (data.activeProfileId) tx.objectStore(META_STORE).put({ key: 'active-profile', value: data.activeProfileId });
       tx.oncomplete = () => { db.close(); resolve(); };
       tx.onerror = () => { const error = tx.error ?? new Error('Backup import failed.'); db.close(); reject(error); };
       tx.onabort = () => { const error = tx.error ?? new Error('Backup import was cancelled.'); db.close(); reject(error); };
     });
   },
-  getWorldProgress: async (profileId: string) => {
-    const result = await requestValue<{ key: string; value: WorldProgress } | undefined>(META_STORE, 'readonly', (store) => store.get('world:' + profileId));
-    return result?.value ?? null;
+  getWorldProgress: async (profileId: string, zoneId: 'signal-garden' | 'neon-ruins' | 'aurora-archive' = 'signal-garden') => {
+    const result = await requestValue<{ key: string; value: WorldProgress } | undefined>(META_STORE, 'readonly', (store) => store.get('world:' + profileId + ':' + zoneId));
+    if (result?.value) return { ...result.value, zoneId };
+    if (zoneId === 'signal-garden') {
+      const legacy = await requestValue<{ key: string; value: WorldProgress } | undefined>(META_STORE, 'readonly', (store) => store.get('world:' + profileId));
+      return legacy?.value ? { ...legacy.value, zoneId: 'signal-garden' as const } : null;
+    }
+    return null;
   },
-  saveWorldProgress: (profileId: string, value: WorldProgress) => requestValue<IDBValidKey>(META_STORE, 'readwrite', (store) => store.put({ key: 'world:' + profileId, value })),
+  listWorldProgress: async (profileId: string) => {
+    const zones = ['signal-garden', 'neon-ruins', 'aurora-archive'] as const;
+    const entries = await Promise.all(zones.map(async (zoneId) => {
+      const progress = await storage.getWorldProgress(profileId, zoneId);
+      return progress ? { profileId, zoneId, progress } : null;
+    }));
+    return entries.filter((entry): entry is { profileId: string; zoneId: typeof zones[number]; progress: WorldProgress } => entry !== null);
+  },
+  saveWorldProgress: (profileId: string, value: WorldProgress, zoneId: 'signal-garden' | 'neon-ruins' | 'aurora-archive' = value.zoneId ?? 'signal-garden') => requestValue<IDBValidKey>(META_STORE, 'readwrite', (store) => {
+    const progress = { ...value, zoneId };
+    const request = store.put({ key: 'world:' + profileId + ':' + zoneId, value: progress });
+    if (zoneId === 'signal-garden') store.put({ key: 'world:' + profileId, value: progress });
+    return request;
+  }),
   saveAnswer: (answer: QuestionAnswer) => requestValue<IDBValidKey>(ANSWER_STORE, 'readwrite', (store) => store.put(answer)),
   getActiveProfile: async () => {
     const result = await requestValue<{ key: string; value: string } | undefined>(META_STORE, 'readonly', (store) => store.get('active-profile'));
