@@ -24,7 +24,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 - Accountless guest onboarding with up to two local profiles per browser identity.
 - IndexedDB persistence for profiles, written memories, question answers and local media.
-- Versioned JSON backup and restore for local profiles, memories, answers, media, virtual files, achievements and world progress; imports are validated, reviewed, merged transactionally and never delete existing records.
+- Versioned JSON backup and restore for local profiles, memories, answers, media, virtual files, achievements and world progress; new exports use AES-256-GCM with PBKDF2-SHA-256 (310,000 iterations), imports are validated and reviewed, merged transactionally and never delete existing records. Legacy v1 imports remain supported.
 - Supabase anonymous authentication and cloud sync when configured and enabled.
 - 200 categorized prompts across ten categories.
 - Free-text, single-choice, multi-choice, visual image-choice, scale and ranking answer controls.
@@ -50,7 +50,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 - A browser's anonymous Supabase identity is not the same as a verified person. Two local profiles on one browser share that identity.
 - Cross-device pairing connects two anonymous browser identities. It does not provide account recovery.
-- Clearing browser storage can permanently remove the anonymous session and local media. Recovery and device migration are not implemented.
+- Clearing browser storage can permanently remove the anonymous session and local media. Anonymous identity recovery and identity transfer are not implemented; encrypted backup/restore is the available manual migration path.
 - Media Gallery stores every file locally in IndexedDB first. When cloud sync is connected, files up to 6 MB can also upload to a private Supabase Storage bucket; sharing is opt-in and restricted to the active paired account. Larger files remain local.
 - Text memories and question answers can sync to Supabase. Only records explicitly marked shared are readable by the paired account.
 - Paired player profile names are visible for identification. Private memories and private answers are not returned by the shared-read policies.
@@ -58,7 +58,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 ## Current verification scope
 
-Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Pixel World movement, map boundaries, collectible progression, and IndexedDB CRUD for profiles, memories, answers, media, virtual files and world saves. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, RLS visibility, media persistence and mobile layouts.
+Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Pixel World movement, map boundaries, collectible progression, encrypted backup round trips and passphrase validation, strict voice-message marker validation, and IndexedDB CRUD for profiles, memories, answers, media, virtual files and world saves. Supabase RLS tests use synthetic users inside rolled-back transactions to verify private media isolation, shared media reads, write/delete denial for the paired account, and unpair access revocation. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, RLS visibility, media persistence and mobile layouts.
 
 ## Remaining development work
 
