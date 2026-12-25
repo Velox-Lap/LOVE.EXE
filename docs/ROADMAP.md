@@ -34,15 +34,16 @@ Last reviewed: 2026-12-25
 
 ## Phase 3 — RPG
 - [x] Top-down player movement, collision boundaries and keyboard/touch controls.
-- [x] One playable region (Signal Garden) and one NPC interaction (Nova).
-- [x] Three collectible fragments and local per-player world save.
-- [x] Realtime paired-player positions and server-validated shared fragment collection.
-- [x] Three-slot quest fragment inventory with shared collection state and recovered-item indicators.
-- [x] Per-player local checkpoint save/return with progress-preserving restore and validated encrypted-backup support.
-- [ ] General inventory for equipment, consumables and non-quest items.
-- [ ] Multiple regions/zones with persistent zone transitions.
-- [ ] Branching NPC dialogue, quest chains and main/optional endings.
-- [x] Quest completion now requires recovering all fragments and interacting at the central beacon; the broader story remains a compact prototype.
+- [x] Three playable regions: Signal Garden, Neon Ruins and Aurora Archive, each with its own map and obstacles.
+- [x] Ten zone-specific collectibles, per-zone quest objectives, central beacons and unlockable campaign rewards.
+- [x] Branching NPC dialogue choices for Nova, Echo and Atlas, with selected dialogue persisted per zone.
+- [x] Ordered campaign progression: a region unlocks only after the previous region's quest is completed.
+- [x] Zone-scoped local saves, checkpoints, inventories and dialogue selections, preserving legacy Signal Garden saves.
+- [x] Encrypted backup/export and restore include all campaign-zone saves.
+- [x] Co-op zone collectibles, quest completion and partner positions synchronized through Supabase Realtime.
+- [x] Server-side active-pair checks, zone/item allowlists and ordered quest prerequisite validation.
+- [x] Browser acceptance exercises NPC dialogue, locked-zone state and a full local playthrough of all three regions.
+- [ ] Additional regions, optional side quests, cosmetic equipment and deeper branching narrative remain future expansions.
 
 ## Phase 4 — Mini-games and labs
 - [x] Signal Sequence memory challenge with easy/normal/hard difficulty levels.
@@ -100,9 +101,9 @@ Last reviewed: 2026-12-25
 
 ## Release blockers and explicit scope limits
 - Do not merge this branch or change the production domain before every release gate above is resolved or explicitly deferred.
-- The latest code needs a passing CI run after the Event and Memory Match additions. A prior browser run caught and identified a Playwright locator ambiguity; the locator has been corrected and the latest workflow is running.
+- The latest code needs passing Platform CI, including the new RPG campaign, multi-zone backup and full-playthrough browser acceptance tests.
 - Vercel deployment quota has previously blocked new deployments. Do not upgrade the plan to bypass the limit.
 - A healthy Supabase project and passing synthetic-user RLS tests do not prove that real anonymous sign-in, two-account pairing or cross-device media access work on actual user devices.
 - Events and reminders are local to the browser and fire only while LOVE.EXE is open. They are not synchronized to the paired player and do not run as background notifications.
-- Pixel World is still a single-zone RPG prototype. Shared world features are not equivalent to a full multiplayer game.
+- Pixel World now contains a three-zone co-op campaign. Additional regions and richer side-story content remain future work; two-device live acceptance is still required before calling realtime co-op production-verified.
 - AI, account recovery, arbitrary code execution, real packet inspection and browser background notifications are not silently simulated or represented as complete.
