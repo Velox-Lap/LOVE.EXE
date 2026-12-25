@@ -245,3 +245,14 @@ button, input, textarea, select {
 .backup-summary span{padding:6px 8px;border:1px solid var(--line);background:#10243a;color:#a9bfd4;font:8px var(--mono)}
 .backup-review>p{margin:0;color:var(--muted);font-size:11px;line-height:1.65}
 @media(max-width:520px){.backup-actions{align-items:stretch;flex-direction:column}.backup-actions>*{width:100%;text-align:center}.backup-review{padding:12px}}
+
+
+/* Private voice messages */
+.voice-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:8px 0 2px}
+.voice-tools small{font:8px var(--mono);color:var(--muted);letter-spacing:.06em}
+.chat-voice{display:grid;gap:8px;margin:9px 0 4px;padding:10px;border:1px solid #31536d;background:#081827;max-width:100%}
+.chat-voice>span{font:8px var(--mono);color:var(--cyan);letter-spacing:.08em}
+.chat-voice audio{display:block;width:min(100%,360px);max-width:100%;height:38px}
+.chat-voice>small{font:9px var(--mono);color:var(--muted)}
+.voice-tools button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:540px){.voice-tools{align-items:stretch;flex-direction:column}.voice-tools button{width:100%}.chat-voice audio{width:100%}}
