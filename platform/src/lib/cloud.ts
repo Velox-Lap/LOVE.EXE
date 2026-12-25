@@ -130,7 +130,7 @@ export async function loadCloudMedia(): Promise<MediaAsset[]> {
     .order('created_at', { ascending: false })
     .limit(100);
   if (error) throw error;
-  const downloaded = await Promise.all((data ?? []).map(async (row) => {
+  const downloaded: Array<MediaAsset | null> = await Promise.all((data ?? []).map(async (row): Promise<MediaAsset | null> => {
     const { data: blob, error: downloadError } = await supabase!.storage.from(row.bucket_id).download(row.object_path);
     if (downloadError || !blob) return null;
     return {
