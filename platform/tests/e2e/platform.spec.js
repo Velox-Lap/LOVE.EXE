@@ -15,7 +15,7 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     page.on('pageerror', (error) => pageErrors.push(error.message));
     await bootAsGuest(page);
 
-    await expect(page.locator('.sidebar .nav-item')).toHaveCount(18);
+    await expect(page.locator('.sidebar .nav-item')).toHaveCount(20);
 
     const dimensions = await page.evaluate(() => ({
       viewport: window.innerWidth,
@@ -31,6 +31,7 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     await bootAsGuest(page);
 
     const sections = [
+      { nav: 'Events & Reminders', heading: 'Dates worth remembering.' },
       { nav: 'Memory Archive', heading: 'Memory Archive' },
       { nav: 'Media Gallery', heading: 'Moments in frames.' },
       { nav: 'Private Messages', heading: 'Between two signals.' },
@@ -46,6 +47,17 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
       await expect(page.locator('.page-heading h1')).toHaveText(section.nav);
       await expect(page.getByRole('heading', { name: section.heading })).toBeVisible();
     }
+  });
+
+  test('creates a private yearly event and exposes its in-app reminder state', async ({ page }) => {
+    await bootAsGuest(page);
+    await page.getByRole('button', { name: /Events & Reminders/i }).click();
+    await page.getByLabel('EVENT TITLE').fill('Sample anniversary');
+    await page.getByLabel('DATE', { exact: true }).fill('2030-07-31');
+    await page.getByRole('button', { name: /SAVE EVENT/i }).click();
+    await expect(page.getByRole('heading', { name: 'Sample anniversary' })).toBeVisible();
+    await expect(page.getByText('REPEATS YEARLY')).toBeVisible();
+    await expect(page.getByText('REMINDER ON')).toBeVisible();
   });
 
   test('creates a local memory and exposes encrypted backup controls', async ({ page }) => {
