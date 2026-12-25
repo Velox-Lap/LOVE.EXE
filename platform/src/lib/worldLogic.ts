@@ -12,7 +12,7 @@ export function stepWorld(current: WorldProgress, dx: number, dy: number, map: W
   const collectedItem = map.items.find((item) => item.x === x && item.y === y && !current.collected.includes(item.id)) ?? null;
   const collected = collectedItem ? [...current.collected, collectedItem.id] : current.collected;
   return {
-    progress: { x, y, collected, questComplete: collected.length === map.items.length },
+    progress: { x, y, collected, questComplete: current.questComplete },
     collectedItem
   };
 }
