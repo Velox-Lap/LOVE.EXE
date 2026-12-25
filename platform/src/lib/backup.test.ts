@@ -73,6 +73,14 @@ describe('LOVE.EXE local backup format', () => {
     await expect(parseBackup(JSON.stringify(altered))).rejects.toThrow(/invalid world checkpoint/);
   });
 
+
+  it('rejects collectibles assigned to the wrong campaign zone', async () => {
+    const json = await buildBackup(sample);
+    const altered = JSON.parse(json) as { data: { worldProgress: Array<{ zoneId: string; progress: { collected: string[] } }> } };
+    altered.data.worldProgress[0].progress.collected.push('rust-key');
+    await expect(parseBackup(JSON.stringify(altered))).rejects.toThrow(/invalid world progress/);
+  });
+
   it('rejects an incorrect encrypted-backup passphrase', async () => {
     const encrypted = await buildEncryptedBackup(sample, 'A-long-private-backup-key-2026');
     await expect(parseBackup(encrypted, 'A-different-backup-key-2026')).rejects.toThrow(/could not be decrypted/);
