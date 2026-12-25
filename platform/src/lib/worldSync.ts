@@ -4,7 +4,7 @@ export type SharedWorldPosition = { userId: string; profileId: string; x: number
 
 const WORLD_FRAGMENT_SET = new Set<string>(WORLD_FRAGMENT_IDS);
 
-export function mergeWorldFragments(...collections: readonly string[][]): WorldFragmentId[] {
+export function mergeWorldFragments(...collections: readonly string[][]): string[] {
   const merged = new Set<WorldFragmentId>();
   for (const collection of collections) {
     for (const fragment of collection) {
