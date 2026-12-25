@@ -2,7 +2,7 @@ import type { EventKind, EventRecurrence, PersonalEvent } from '../types';
 
 export type EventOccurrence = { date: string; daysUntil: number };
 
-const DATE_ONLY_PATTERN = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function isValidDateOnly(value: unknown): value is string {
