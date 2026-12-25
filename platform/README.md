@@ -42,7 +42,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - Read-only local Database Explorer, simulated System Monitor, arithmetic Calculator and synthetic Network Monitor.
 - Progression achievements that unlock from saved activity without streak penalties and persist per player even if the source activity is later removed.
 - Private Events & Reminders calendar for birthdays, anniversaries, milestones and custom dates; yearly/one-time recurrence, date countdowns and opt-in in-app reminders while the app is open. Events are included in encrypted local backups and are not cloud-shared.
-- Playable Signal Sequence logic challenge and a synthetic cybersecurity log-analysis challenge.
+- Playable Signal Sequence and six-pair Memory Match logic challenges, plus a synthetic cybersecurity log-analysis challenge.
 - Persistent top-down Pixel World with keyboard and touch controls, three shared collectible fragments, NPC interaction, per-player local saves, realtime paired-player positions and server-validated co-op quest state.
 - App-scoped terminal interface; no OS shell, device filesystem access or real third-party network scanning.
 - Responsive dark sci-fi interface.
@@ -59,7 +59,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 ## Current verification scope
 
-Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Pixel World movement, map boundaries, collectible progression, event date arithmetic (including leap days), encrypted backup round trips and passphrase validation, strict voice-message marker validation, and IndexedDB CRUD for profiles, memories, answers, media, virtual files, events and world saves. Supabase RLS tests use synthetic users inside rolled-back transactions to verify private media isolation, shared media reads, write/delete denial for the paired account, unpair access revocation, active-pair world state reads, partner position visibility and former-member access denial. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, shared media playback, realtime player movement/fragment collection and mobile layouts.
+Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Memory Match deck integrity and pair evaluation, Pixel World movement, map boundaries, collectible progression, event date arithmetic (including leap days), encrypted backup round trips and passphrase validation, strict voice-message marker validation, and IndexedDB CRUD for profiles, memories, answers, media, virtual files, events and world saves. Supabase RLS tests use synthetic users inside rolled-back transactions to verify private media isolation, shared media reads, write/delete denial for the paired account, unpair access revocation, active-pair world state reads, partner position visibility and former-member access denial. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, shared media playback, realtime player movement/fragment collection and mobile layouts.
 
 ## Remaining development work
 
