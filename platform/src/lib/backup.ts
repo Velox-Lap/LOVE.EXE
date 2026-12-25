@@ -154,7 +154,7 @@ export async function parseBackup(json: string): Promise<BackupData> {
     const count = (perProfile.get(item.profileId as string) ?? 0) + 1;
     perProfile.set(item.profileId as string, count);
     if (count > 50) throw new Error('A player exceeds the 50-file gallery limit.');
-    assets.push({ id: item.id, profileId: item.profileId as string, name: item.name, mimeType: item.mimeType, size: bytes.byteLength, createdAt: item.createdAt, blob: new Blob([bytes], { type: item.mimeType }) });
+    assets.push({ id: item.id, profileId: item.profileId as string, name: item.name, mimeType: item.mimeType, size: bytes.byteLength, createdAt: item.createdAt, blob: new Blob([bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer], { type: item.mimeType }) });
   }
   const activeProfileId = data.activeProfileId;
   if (activeProfileId !== null && (!isString(activeProfileId, 128) || !profileIds.has(activeProfileId))) throw new Error('Backup has an invalid active player reference.');
