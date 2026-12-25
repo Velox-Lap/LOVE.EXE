@@ -1,5 +1,7 @@
 import type { AchievementRecord, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
 import { isValidDateOnly, isValidEventKind, isValidEventRecurrence } from './events';
+import { isWorldZoneId } from './worldContent';
+import type { WorldZoneId } from './worldContent';
 
 export type BackupData = {
   profiles: PlayerProfile[];
@@ -9,7 +11,7 @@ export type BackupData = {
   virtualFiles: VirtualFile[];
   achievements: AchievementRecord[];
   events: PersonalEvent[];
-  worldProgress: Array<{ profileId: string; progress: WorldProgress }>;
+  worldProgress: Array<{ profileId: string; zoneId?: WorldZoneId; progress: WorldProgress }>;
   activeProfileId: string | null;
 };
 
@@ -228,12 +230,23 @@ export async function parseBackup(json: string, passphrase?: string): Promise<Ba
   });
   const worldProgress = (data.worldProgress as unknown[]).map((entry) => {
     if (!isRecord(entry) || !isString(entry.profileId, 128) || !profileIds.has(entry.profileId) || !isRecord(entry.progress)) throw new Error('Backup contains invalid world progress.');
-    const progress = entry.progress;
-    if (!Number.isInteger(progress.x) || Number(progress.x) < 0 || Number(progress.x) > 11 || !Number.isInteger(progress.y) || Number(progress.y) < 0 || Number(progress.y) > 7 || !Array.isArray(progress.collected) || progress.collected.some((id) => !isString(id, 64)) || typeof progress.questComplete !== 'boolean') throw new Error('Backup contains invalid world progress.');
-    if (progress.checkpoint !== undefined && (!isRecord(progress.checkpoint) || !Number.isInteger(progress.checkpoint.x) || Number(progress.checkpoint.x) < 0 || Number(progress.checkpoint.x) > 11 || !Number.isInteger(progress.checkpoint.y) || Number(progress.checkpoint.y) < 0 || Number(progress.checkpoint.y) > 7)) throw new Error('Backup contains an invalid world checkpoint.');
-    return { profileId: entry.profileId, progress: progress as unknown as WorldProgress };
+    const rawProgress = entry.progress;
+    const zoneId = entry.zoneId === undefined && rawProgress.zoneId === undefined
+      ? 'signal-garden'
+      : (entry.zoneId ?? rawProgress.zoneId);
+    if (!isWorldZoneId(zoneId) || (rawProgress.zoneId !== undefined && rawProgress.zoneId !== zoneId)) throw new Error('Backup contains an invalid world zone.');
+    if (!Number.isInteger(rawProgress.x) || Number(rawProgress.x) < 0 || Number(rawProgress.x) > 11 || !Number.isInteger(rawProgress.y) || Number(rawProgress.y) < 0 || Number(rawProgress.y) > 7 || !Array.isArray(rawProgress.collected) || rawProgress.collected.length > 20 || rawProgress.collected.some((id) => !isString(id, 64)) || typeof rawProgress.questComplete !== 'boolean') throw new Error('Backup contains invalid world progress.');
+    if (rawProgress.checkpoint !== undefined && (!isRecord(rawProgress.checkpoint) || !Number.isInteger(rawProgress.checkpoint.x) || Number(rawProgress.checkpoint.x) < 0 || Number(rawProgress.checkpoint.x) > 11 || !Number.isInteger(rawProgress.checkpoint.y) || Number(rawProgress.checkpoint.y) < 0 || Number(rawProgress.checkpoint.y) > 7)) throw new Error('Backup contains an invalid world checkpoint.');
+    const inventory = rawProgress.inventory === undefined ? [] : rawProgress.inventory;
+    if (!Array.isArray(inventory) || inventory.length > 50 || inventory.some((id) => !isString(id, 80))) throw new Error('Backup contains an invalid world inventory.');
+    const dialogueChoices = rawProgress.dialogueChoices === undefined ? {} : rawProgress.dialogueChoices;
+    if (!isRecord(dialogueChoices) || Object.keys(dialogueChoices).length > 50 || Object.entries(dialogueChoices).some(([key, value]) => !isString(key, 80) || !isString(value, 80))) throw new Error('Backup contains invalid world dialogue choices.');
+    const progress = { ...rawProgress, zoneId, inventory, dialogueChoices } as unknown as WorldProgress;
+    return { profileId: entry.profileId, zoneId, progress };
   });
-  if (memories.length > 2000 || answers.length > 2000 || virtualFiles.length > 200 || achievements.length > 100 || events.length > 500 || worldProgress.length > 2) throw new Error('Backup exceeds a supported record limit.');
+  const worldKeys = new Set(worldProgress.map((entry) => entry.profileId + ':' + entry.zoneId));
+  if (worldKeys.size !== worldProgress.length) throw new Error('Backup contains duplicate saves for a world zone.');
+  if (memories.length > 2000 || answers.length > 2000 || virtualFiles.length > 200 || achievements.length > 100 || events.length > 500 || worldProgress.length > 6) throw new Error('Backup exceeds a supported record limit.');
   for (const id of profileIds) {
     if (virtualFiles.filter((file) => file.profileId === id).length > 100) throw new Error('A player exceeds the 100-file workspace limit.');
     if (events.filter((event) => event.profileId === id).length > 100) throw new Error('A player exceeds the 100-event limit.');
