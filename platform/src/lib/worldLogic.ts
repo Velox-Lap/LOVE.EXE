@@ -16,3 +16,15 @@ export function stepWorld(current: WorldProgress, dx: number, dy: number, map: W
     collectedItem
   };
 }
+
+export function completeWorldQuestAtBeacon(
+  current: WorldProgress,
+  collectedFragments: string[],
+  requiredFragments: string[],
+  beacon: { x: number; y: number }
+): WorldProgress {
+  const hasEveryFragment = requiredFragments.length > 0
+    && requiredFragments.every((fragment) => collectedFragments.includes(fragment));
+  if (!hasEveryFragment || current.x !== beacon.x || current.y !== beacon.y) return current;
+  return { ...current, collected: [...new Set([...current.collected, ...collectedFragments])], questComplete: true };
+}
