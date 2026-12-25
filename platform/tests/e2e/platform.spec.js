@@ -161,4 +161,40 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toMatch(/^LOVE-EXE-backup-.*\.json$/);
   });
+
+  test('restores an encrypted backup in a fresh browser context', async ({ page, browser }, testInfo) => {
+    const passphrase = 'Browser-test-backup-passphrase-2026';
+    await bootAsGuest(page);
+    await page.getByRole('button', { name: /Memory Archive/i }).click();
+    await page.getByLabel('TITLE').fill('Cross-device recovery record');
+    await page.getByLabel('STORY').fill('This record must survive an encrypted export and import.');
+    await page.getByRole('button', { name: /SAVE MEMORY/i }).click();
+    await expect(page.getByRole('heading', { name: 'Cross-device recovery record' })).toBeVisible();
+
+    await page.getByRole('button', { name: /System Settings/i }).click();
+    await page.getByLabel('BACKUP PASSPHRASE').fill(passphrase);
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: /EXPORT BACKUP/i }).click();
+    const download = await downloadPromise;
+    const backupPath = testInfo.outputPath('love-exe-recovery-backup.json');
+    await download.saveAs(backupPath);
+
+    const restoreContext = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    try {
+      const restorePage = await restoreContext.newPage();
+      await bootAsGuest(restorePage);
+      await restorePage.getByRole('button', { name: /System Settings/i }).click();
+      await restorePage.getByLabel('BACKUP PASSPHRASE').fill(passphrase);
+      await restorePage.locator('input[type="file"][accept=".json,application/json"]').setInputFiles(backupPath);
+      await expect(restorePage.locator('.backup-review')).toBeVisible();
+      await expect(restorePage.locator('.backup-summary')).toContainText('1 memories');
+      await restorePage.getByRole('button', { name: /CONFIRM RESTORE/i }).click();
+      await expect(restorePage.getByRole('status')).toContainText('Backup restored to this browser');
+      await restorePage.getByRole('button', { name: /Memory Archive/i }).click();
+      await expect(restorePage.getByRole('heading', { name: 'Cross-device recovery record' })).toBeVisible();
+    } finally {
+      await restoreContext.close();
+    }
+  });
+
 });
