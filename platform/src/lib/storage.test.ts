@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { storage } from './storage';
-import type { AchievementRecord, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
+import type { AchievementRecord, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
 
 Reflect.set(globalThis, 'window', globalThis);
 
@@ -62,7 +62,7 @@ describe('IndexedDB persistence', () => {
     const progress: WorldProgress = { x: 4, y: 3, collected: ['memory-shard'], questComplete: false };
     await storage.importBackup({
       profiles: [profile], memories: [memory], answers: [answer], assets: [asset], virtualFiles: [file],
-      achievements: [achievement], worldProgress: [{ profileId: profile.id, progress }], activeProfileId: profile.id
+      achievements: [achievement], events: [{ id: 'restore-e1', profileId: profile.id, title: 'Anniversary', kind: 'anniversary', date: '2027-07-31', recurrence: 'yearly', reminderEnabled: true, createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' }], worldProgress: [{ profileId: profile.id, progress }], activeProfileId: profile.id
     });
     expect(await storage.listProfiles()).toEqual([profile]);
     expect(await storage.listMemories()).toEqual([memory]);
@@ -74,8 +74,17 @@ describe('IndexedDB persistence', () => {
     expect(restoredAssets[0].ownerId).toBe('owner-1');
     expect(await storage.listVirtualFiles()).toEqual([file]);
     expect(await storage.listAchievements()).toEqual([achievement]);
+    expect((await storage.listEvents()).map((item) => item.title)).toEqual(['Anniversary']);
     expect(await storage.getWorldProgress(profile.id)).toEqual(progress);
     expect(await storage.getActiveProfile()).toBe(profile.id);
+  });
+
+  it('persists private event reminders per player', async () => {
+    const record: PersonalEvent = { id: 'p1:event-1', profileId: 'p1', title: 'Birthday', kind: 'birthday', date: '2010-05-27', recurrence: 'yearly', reminderEnabled: true, createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' };
+    await storage.saveEvent(record);
+    expect(await storage.listEvents()).toEqual([record]);
+    await storage.deleteEvent(record.id);
+    expect(await storage.listEvents()).toEqual([]);
   });
 
   it('keeps earned achievements after activity records change', async () => {
