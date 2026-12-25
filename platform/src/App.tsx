@@ -4,7 +4,8 @@ import { storage } from './lib/storage';
 import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite, loadCoupleMessages, sendCoupleMessage, deleteCoupleMessage, subscribeCoupleMessages, loadCloudMedia, uploadCloudMedia, updateCloudMediaVisibility, deleteCloudMedia, leaveCouple, loadCoupleWorld, collectCoupleWorldFragment, syncCoupleWorldPosition, subscribeCoupleWorld } from './lib/cloud';
 import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
-import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
+import { createSequence, isAuthBurstSignal, matchesSequence, sequenceLengthForDifficulty } from './lib/gameLogic';
+import type { SequenceDifficulty } from './lib/gameLogic';
 import { completeWorldQuestAtBeacon, stepWorld } from './lib/worldLogic';
 import { returnToWorldCheckpoint, setWorldCheckpoint } from './lib/worldCheckpoint';
 import { buildEncryptedBackup, parseBackup } from './lib/backup';
@@ -142,6 +143,8 @@ export default function App() {
   const [backupPassphrase, setBackupPassphrase] = useState('');
   const [backupCandidate, setBackupCandidate] = useState<{ name: string; data: BackupData } | null>(null);
   const [sequenceTarget, setSequenceTarget] = useState<number[]>([]);
+  const [sequenceDifficulty, setSequenceDifficulty] = useState<SequenceDifficulty>('normal');
+  const sequenceHideTimerRef = useRef<number | null>(null);
   const [sequenceVisible, setSequenceVisible] = useState(false);
   const [sequenceInput, setSequenceInput] = useState('');
   const [sequenceResult, setSequenceResult] = useState('Initialize a sequence challenge.');
@@ -155,6 +158,7 @@ export default function App() {
   const memoryMismatchTimerRef = useRef<number | null>(null);
 
   useEffect(() => () => {
+    if (sequenceHideTimerRef.current !== null) window.clearTimeout(sequenceHideTimerRef.current);
     if (memoryMismatchTimerRef.current !== null) window.clearTimeout(memoryMismatchTimerRef.current);
     if (voiceTimerRef.current !== null) window.clearTimeout(voiceTimerRef.current);
     if (worldPositionTimerRef.current !== null) window.clearTimeout(worldPositionTimerRef.current);
@@ -706,15 +710,22 @@ export default function App() {
   }
 
   function startSequenceGame() {
-    const pattern = Array.from({ length: 5 }, () => Math.floor(Math.random() * 4) + 1);
+    if (sequenceHideTimerRef.current !== null) window.clearTimeout(sequenceHideTimerRef.current);
+    const length = sequenceLengthForDifficulty(sequenceDifficulty);
+    const pattern = createSequence(length);
+    const revealMs = sequenceDifficulty === 'easy' ? 4500 : sequenceDifficulty === 'normal' ? 3500 : 3000;
     setSequenceTarget(pattern);
     setSequenceInput('');
-    setSequenceResult('Memorize the sequence. It will hide shortly.');
+    setSequenceResult('Memorize the ' + length + '-digit sequence. It will hide shortly.');
     setSequenceVisible(true);
-    window.setTimeout(() => setSequenceVisible(false), 3500);
+    sequenceHideTimerRef.current = window.setTimeout(() => {
+      setSequenceVisible(false);
+      sequenceHideTimerRef.current = null;
+    }, revealMs);
   }
 
   function checkSequenceGame() {
+    if (sequenceVisible || sequenceInput.length !== sequenceTarget.length || sequenceTarget.length === 0) return;
     if (matchesSequence(sequenceInput, sequenceTarget)) {
       setSequenceResult('SEQUENCE MATCHED. Challenge cleared.');
     } else {
@@ -1377,7 +1388,7 @@ export default function App() {
         </section>}
 
         {activeApp === 'games' && <section className="games-page"><div className="games-grid">
-          <article className="game-card"><div className="game-icon">⌗</div><div className="eyebrow">LOGIC / 001 · PLAYABLE</div><h2>Signal Sequence</h2><p>Memorize five digits, then reproduce the sequence before generating a new challenge.</p><div className="sequence-display">{sequenceVisible ? sequenceTarget.join('  ·  ') : sequenceTarget.length ? '●  ●  ●  ●  ●' : '—  —  —  —  —'}</div><div className="sequence-pad">{[1,2,3,4].map((digit) => <button key={digit} disabled={sequenceVisible || sequenceTarget.length === 0} onClick={() => setSequenceInput((value) => value.length < 5 ? value + digit : value)}>{digit}</button>)}</div><div className="sequence-entry">{sequenceInput.split('').join(' · ') || 'YOUR INPUT'}</div><div className="game-actions"><button onClick={startSequenceGame} disabled={sequenceVisible}>NEW SEQUENCE</button><button onClick={() => setSequenceInput('')} disabled={sequenceInput.length === 0}>CLEAR</button><button onClick={checkSequenceGame} disabled={sequenceInput.length !== 5 || sequenceTarget.length === 0}>CHECK</button></div><p className="game-result">{sequenceResult}</p></article>
+          <article className="game-card"><div className="game-icon">⌗</div><div className="eyebrow">LOGIC / 001 · PLAYABLE</div><h2>Signal Sequence</h2><p>Choose a difficulty, memorize the number pattern, then reproduce it after the preview hides.</p><label className="sequence-difficulty" htmlFor="sequence-difficulty">DIFFICULTY<select id="sequence-difficulty" value={sequenceDifficulty} disabled={sequenceVisible} onChange={(event) => setSequenceDifficulty(event.target.value as SequenceDifficulty)}><option value="easy">EASY · 4 DIGITS</option><option value="normal">NORMAL · 5 DIGITS</option><option value="hard">HARD · 7 DIGITS</option></select></label><div className="sequence-display">{sequenceVisible ? sequenceTarget.join('  ·  ') : sequenceTarget.length ? Array.from({ length: sequenceTarget.length }, () => '●').join('  ') : Array.from({ length: sequenceLengthForDifficulty(sequenceDifficulty) }, () => '—').join('  ')}</div><div className="sequence-pad">{[1,2,3,4].map((digit) => <button key={digit} disabled={sequenceVisible || sequenceTarget.length === 0 || sequenceInput.length >= sequenceTarget.length} onClick={() => setSequenceInput((value) => value.length < sequenceTarget.length ? value + digit : value)}>{digit}</button>)}</div><div className="sequence-entry">{sequenceInput.split('').join(' · ') || 'YOUR INPUT'}</div><div className="game-actions"><button onClick={startSequenceGame} disabled={sequenceVisible}>NEW SEQUENCE</button><button onClick={() => setSequenceInput('')} disabled={sequenceInput.length === 0}>CLEAR</button><button onClick={checkSequenceGame} disabled={sequenceVisible || sequenceInput.length !== sequenceTarget.length || sequenceTarget.length === 0}>CHECK</button></div><p className="game-result">{sequenceResult}</p></article>
           <article className="game-card"><div className="game-icon">⌘</div><div className="eyebrow">TECH LAB / 002 · SYNTHETIC DATA</div><h2>Cybersecurity Lab</h2><p>Review fictional training events. Which signal is the strongest indicator of a possible account attack?</p><div className="lab-log"><div>[09:10:02] TEST-NODE-04 · routine time sync</div><div>[09:10:08] TEST-NODE-02 · scheduled backup</div><div>[09:10:14] TEST-USER-17 · authentication rejected</div><div>[09:10:21] TEST-USER-17 · authentication rejected</div><div>[09:10:33] TEST-USER-17 · authentication rejected</div><div>[09:10:42] TEST-NODE-08 · normal DNS request</div></div><div className="lab-options"><button className={labChoice === 'auth-burst' ? 'selected' : ''} onClick={() => setLabChoice('auth-burst')}>Repeated authentication failures from one test account</button><button className={labChoice === 'backup' ? 'selected' : ''} onClick={() => setLabChoice('backup')}>A scheduled backup event</button><button className={labChoice === 'dns' ? 'selected' : ''} onClick={() => setLabChoice('dns')}>A routine DNS request</button><button className={labChoice === 'time' ? 'selected' : ''} onClick={() => setLabChoice('time')}>A routine time synchronization event</button></div><button onClick={submitLabAnswer} disabled={!labChoice}>ANALYZE SIGNAL</button><p className="game-result">{labSolved ? 'CORRECT. A cluster of repeated failures deserves investigation in this fictional scenario.' : labChoice ? 'Not the strongest signal. Review the repeated events and try again.' : 'Select a signal to analyze.'}</p></article>
           <article className="game-card memory-game-card"><div className="game-icon">▦</div><div className="eyebrow">MEMORY / 003 · PLAYABLE</div><h2>Memory Match</h2><p>Reveal two cards per move. Match all six symbol pairs using the fewest moves.</p><div className="memory-game-status"><span>MOVES <strong>{memoryMoves}</strong></span><span>PAIRS <strong>{memoryMatchedPairs.length} / 6</strong></span></div>{memoryDeck.length === 0 ? <div className="memory-game-empty"><span>▦</span><strong>READY TO PLAY</strong><small>12 cards · 6 matching pairs</small></div> : <div className="memory-game-grid">{memoryDeck.map((card, index) => { const revealed = memoryOpenCards.includes(card.id) || memoryMatchedPairs.includes(card.pairId); const matched = memoryMatchedPairs.includes(card.pairId); return <button key={card.id} type="button" className={'memory-game-tile ' + (revealed ? 'revealed' : '') + (matched ? 'matched' : '')} aria-label={matched ? 'Matched ' + card.glyph : revealed ? 'Revealed card ' + (index + 1) : 'Reveal card ' + (index + 1)} disabled={matched || memoryLocked} onClick={() => revealMemoryCard(card)}>{revealed ? card.glyph : '·'}</button>; })}</div>}<button className="memory-game-start" onClick={startMemoryGame}>{memoryDeck.length === 0 ? 'START MEMORY GAME' : allPairsFound(memoryDeck, memoryMatchedPairs) ? 'PLAY AGAIN' : 'RESET GAME'}</button><p className="game-result">{memoryDeck.length > 0 && allPairsFound(memoryDeck, memoryMatchedPairs) ? 'ALL PAIRS FOUND. You completed the garden memory challenge in ' + memoryMoves + ' moves.' : memoryDeck.length > 0 ? 'Find every pair. A mismatched pair hides after a short pause.' : 'Start a new board to begin.'}</p></article>
         </div></section>}
