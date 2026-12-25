@@ -6,7 +6,7 @@ import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord,
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
 import { stepWorld } from './lib/worldLogic';
-import { buildBackup, parseBackup } from './lib/backup';
+import { buildEncryptedBackup, parseBackup } from './lib/backup';
 import { createVoiceMessageMarker, parseVoiceMessageMarker } from './lib/voice';
 import type { BackupData } from './lib/backup';
 
@@ -120,6 +120,7 @@ export default function App() {
   const [joinCode, setJoinCode] = useState('');
   const [pairBusy, setPairBusy] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [backupPassphrase, setBackupPassphrase] = useState('');
   const [backupCandidate, setBackupCandidate] = useState<{ name: string; data: BackupData } | null>(null);
   const [sequenceTarget, setSequenceTarget] = useState<number[]>([]);
   const [sequenceVisible, setSequenceVisible] = useState(false);
@@ -776,7 +777,7 @@ export default function App() {
         const progress = await storage.getWorldProgress(profile.id);
         return progress ? { profileId: profile.id, progress } : null;
       }));
-      const json = await buildBackup({
+      const json = await buildEncryptedBackup({
         profiles: localProfiles,
         memories: localMemories,
         answers: localAnswers,
@@ -785,7 +786,7 @@ export default function App() {
         achievements: localAchievements,
         worldProgress: progressEntries.filter((entry): entry is { profileId: string; progress: WorldProgress } => entry !== null),
         activeProfileId: activeId
-      });
+      }, backupPassphrase);
       const file = new Blob([json], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(file);
       const link = document.createElement('a');
@@ -796,7 +797,8 @@ export default function App() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      showToast('Local backup exported. Keep a copy somewhere safe.');
+      setBackupPassphrase('');
+      showToast('Encrypted local backup exported. Store the passphrase separately; it is not saved by LOVE.EXE.');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Could not export this backup.');
     } finally {
@@ -808,13 +810,13 @@ export default function App() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (file.size > 100 * 1024 * 1024) {
-      showToast('Backup files are limited to 100 MB.');
+    if (file.size > 140 * 1024 * 1024) {
+      showToast('Backup files are limited to 140 MB.');
       return;
     }
     setBackupBusy(true);
     try {
-      const data = await parseBackup(await file.text());
+      const data = await parseBackup(await file.text(), backupPassphrase);
       setBackupCandidate({ name: file.name, data });
       showToast('Backup validated. Review its contents before restoring.');
     } catch (error) {
@@ -876,6 +878,7 @@ export default function App() {
         setBooted(true);
       }
       setBackupCandidate(null);
+      setBackupPassphrase('');
       showToast('Backup restored to this browser. Existing records were preserved; matching IDs were updated. Cloud sync may upload restored records when the app reconnects.');
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'Backup restore failed.');
@@ -1079,7 +1082,7 @@ export default function App() {
 
         {activeApp === 'terminal' && <section className="terminal-panel"><div className="terminal-title"><span>LOCAL APP TERMINAL</span><span>NO OS SHELL ACCESS</span></div><div className="terminal-output" role="log" aria-live="polite">{terminalLines.map((line, index) => <div key={index}>{line}</div>)}</div><form className="terminal-form" onSubmit={runCommand}><label htmlFor="terminal-command">&gt;</label><input id="terminal-command" value={terminalInput} onChange={(event) => setTerminalInput(event.target.value)} placeholder="type help" autoComplete="off" /><button type="submit">EXECUTE</button></form></section>}
 
-        {activeApp === 'settings' && <section className="settings-grid"><article className="editor-panel"><div className="panel-heading">PLAYER PROFILES <span>{profiles.length} / 2</span></div>{profiles.map((profile) => <div className="profile-row" key={profile.id}><span>{profile.avatar}</span><strong>{profile.displayName}</strong><small>{profile.ownerId && profile.ownerId !== cloudUserId ? 'PAIRED PLAYER' : profile.id.slice(0, 8)}</small>{!profile.ownerId || profile.ownerId === cloudUserId ? <button onClick={() => void switchProfile(profile)}>SWITCH</button> : <small>READ-ONLY</small>}</div>)}<p className="privacy-note">Guest profiles are stored locally and can sync to this browser's anonymous cloud identity when connected. Two-account pairing is available through one-time invites. Account recovery is not implemented yet.</p></article><article className="editor-panel"><div className="panel-heading">PLAYER PAIRING <span>{pairStatus?.status?.toUpperCase() ?? 'NOT CONNECTED'}</span></div>{!cloudUserId ? <p>Cloud identity is unavailable. Pairing requires the anonymous cloud session.</p> : pairStatus?.status === 'active' ? <><p>Two accounts are paired. Private memories and answers remain private; only records marked shared are readable by the other account.</p><p className="privacy-note">Pair ID: {pairStatus.coupleId.slice(0, 8)} · {pairStatus.memberCount} members. Disconnecting revokes both members' access to shared cloud records; it does not delete either person's own data.</p><button className="secondary-button danger-button" disabled={pairBusy} onClick={() => void disconnectPair()}>{pairBusy ? 'DISCONNECTING…' : 'DISCONNECT THIS PAIR'}</button></> : pairStatus?.status === 'pending' ? <><p>Invite created. It can be used once by one other account. If the original code is no longer available, generate a replacement.</p><div className="invite-code">{inviteCode || 'Invite token is stored only in the creating session. Keep it safe.'}</div>{inviteCode ? <button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(inviteCode).then(() => showToast('Invite code copied.')).catch(() => showToast('Clipboard unavailable; select and copy the code.')); }}>COPY INVITE CODE</button> : <button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>GENERATE REPLACEMENT INVITE</button>}</> : <><p>Create a one-time invite for the other player, or enter an invite code received from them. No email or password is required.</p><button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>CREATE ONE-TIME INVITE</button><form className="pair-join-form" onSubmit={joinInvite}><label htmlFor="pair-code">INVITE CODE</label><input id="pair-code" value={joinCode} onChange={(event) => setJoinCode(event.target.value.toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 32))} maxLength={32} placeholder="32-character code" autoComplete="off" /><button className="primary-button" disabled={pairBusy || joinCode.length !== 32} type="submit">JOIN PAIR ↗</button></form></>}<p className="privacy-note">Invite codes are one-time, high-entropy tokens. Do not post them publicly. Anonymous sessions cannot currently be recovered if browser storage is cleared.</p></article><article className="editor-panel backup-panel"><div className="panel-heading">BACKUP & RESTORE <span>LOCAL DATA</span></div><p>Export a portable copy of local profiles, memories, answers, photos, audio, workspace files, achievements and world progress. Private records remain inside the backup file; store it securely.</p><div className="backup-actions"><button className="primary-button" disabled={backupBusy} onClick={() => void exportBackup()}>{backupBusy ? 'PROCESSING…' : 'EXPORT BACKUP ↓'}</button><label className="secondary-button backup-import-button">{backupBusy ? 'VALIDATING…' : 'SELECT BACKUP ↑'}<input type="file" accept=".json,application/json" disabled={backupBusy} onChange={(event) => void selectBackupFile(event)} /></label></div>{backupCandidate && <div className="backup-review"><div className="panel-heading">RESTORE REVIEW <span>VALIDATED</span></div><strong>{backupCandidate.name}</strong><div className="backup-summary"><span>{backupCandidate.data.profiles.length} profiles</span><span>{backupCandidate.data.memories.length} memories</span><span>{backupCandidate.data.answers.length} answers</span><span>{backupCandidate.data.assets.length} media files</span><span>{backupCandidate.data.virtualFiles.length} workspace files</span><span>{backupCandidate.data.achievements.length} achievements</span></div><p>Restore merges records into this browser. Existing local data is not deleted; matching IDs are updated. When cloud sync is enabled, restored local records may sync to this anonymous account on the next connection.</p><div className="backup-actions"><button className="primary-button" disabled={backupBusy} onClick={() => void restoreBackup()}>{backupBusy ? 'RESTORING…' : 'CONFIRM RESTORE'}</button><button className="secondary-button" disabled={backupBusy} onClick={() => setBackupCandidate(null)}>CANCEL</button></div></div>}<p className="privacy-note">Limits: 100 MB per backup, 75 MB combined media, 15 MB per media file. Only local player data is included; the paired player's private data is excluded. A backup is not encrypted. Keep it in a private location.</p></article></section>}
+        {activeApp === 'settings' && <section className="settings-grid"><article className="editor-panel"><div className="panel-heading">PLAYER PROFILES <span>{profiles.length} / 2</span></div>{profiles.map((profile) => <div className="profile-row" key={profile.id}><span>{profile.avatar}</span><strong>{profile.displayName}</strong><small>{profile.ownerId && profile.ownerId !== cloudUserId ? 'PAIRED PLAYER' : profile.id.slice(0, 8)}</small>{!profile.ownerId || profile.ownerId === cloudUserId ? <button onClick={() => void switchProfile(profile)}>SWITCH</button> : <small>READ-ONLY</small>}</div>)}<p className="privacy-note">Guest profiles are stored locally and can sync to this browser's anonymous cloud identity when connected. Two-account pairing is available through one-time invites. Account recovery is not implemented yet.</p></article><article className="editor-panel"><div className="panel-heading">PLAYER PAIRING <span>{pairStatus?.status?.toUpperCase() ?? 'NOT CONNECTED'}</span></div>{!cloudUserId ? <p>Cloud identity is unavailable. Pairing requires the anonymous cloud session.</p> : pairStatus?.status === 'active' ? <><p>Two accounts are paired. Private memories and answers remain private; only records marked shared are readable by the other account.</p><p className="privacy-note">Pair ID: {pairStatus.coupleId.slice(0, 8)} · {pairStatus.memberCount} members. Disconnecting revokes both members' access to shared cloud records; it does not delete either person's own data.</p><button className="secondary-button danger-button" disabled={pairBusy} onClick={() => void disconnectPair()}>{pairBusy ? 'DISCONNECTING…' : 'DISCONNECT THIS PAIR'}</button></> : pairStatus?.status === 'pending' ? <><p>Invite created. It can be used once by one other account. If the original code is no longer available, generate a replacement.</p><div className="invite-code">{inviteCode || 'Invite token is stored only in the creating session. Keep it safe.'}</div>{inviteCode ? <button className="secondary-button" onClick={() => { void navigator.clipboard.writeText(inviteCode).then(() => showToast('Invite code copied.')).catch(() => showToast('Clipboard unavailable; select and copy the code.')); }}>COPY INVITE CODE</button> : <button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>GENERATE REPLACEMENT INVITE</button>}</> : <><p>Create a one-time invite for the other player, or enter an invite code received from them. No email or password is required.</p><button className="secondary-button" disabled={pairBusy} onClick={() => void createInvite()}>CREATE ONE-TIME INVITE</button><form className="pair-join-form" onSubmit={joinInvite}><label htmlFor="pair-code">INVITE CODE</label><input id="pair-code" value={joinCode} onChange={(event) => setJoinCode(event.target.value.toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 32))} maxLength={32} placeholder="32-character code" autoComplete="off" /><button className="primary-button" disabled={pairBusy || joinCode.length !== 32} type="submit">JOIN PAIR ↗</button></form></>}<p className="privacy-note">Invite codes are one-time, high-entropy tokens. Do not post them publicly. Anonymous sessions cannot currently be recovered if browser storage is cleared.</p></article><article className="editor-panel backup-panel"><div className="panel-heading">BACKUP & RESTORE <span>LOCAL DATA</span></div><p>Export a portable copy of local profiles, memories, answers, photos, audio, workspace files, achievements and world progress. Private records remain inside the backup file; store it securely.</p><label className="backup-passphrase-field">BACKUP PASSPHRASE<input type="password" value={backupPassphrase} onChange={(event) => setBackupPassphrase(event.target.value.slice(0,256))} minLength={12} maxLength={256} autoComplete="new-password" placeholder="12–256 characters" /><small>Used for encrypted export and encrypted imports. Not stored. Keep it separately.</small></label><div className="backup-actions"><button className="primary-button" disabled={backupBusy || backupPassphrase.length < 12} onClick={() => void exportBackup()}>{backupBusy ? 'PROCESSING…' : 'EXPORT BACKUP ↓'}</button><label className="secondary-button backup-import-button">{backupBusy ? 'VALIDATING…' : 'SELECT BACKUP ↑'}<input type="file" accept=".json,application/json" disabled={backupBusy} onChange={(event) => void selectBackupFile(event)} /></label></div>{backupCandidate && <div className="backup-review"><div className="panel-heading">RESTORE REVIEW <span>VALIDATED</span></div><strong>{backupCandidate.name}</strong><div className="backup-summary"><span>{backupCandidate.data.profiles.length} profiles</span><span>{backupCandidate.data.memories.length} memories</span><span>{backupCandidate.data.answers.length} answers</span><span>{backupCandidate.data.assets.length} media files</span><span>{backupCandidate.data.virtualFiles.length} workspace files</span><span>{backupCandidate.data.achievements.length} achievements</span></div><p>Restore merges records into this browser. Existing local data is not deleted; matching IDs are updated. When cloud sync is enabled, restored local records may sync to this anonymous account on the next connection.</p><div className="backup-actions"><button className="primary-button" disabled={backupBusy} onClick={() => void restoreBackup()}>{backupBusy ? 'RESTORING…' : 'CONFIRM RESTORE'}</button><button className="secondary-button" disabled={backupBusy} onClick={() => setBackupCandidate(null)}>CANCEL</button></div></div>}<p className="privacy-note">Limits: 100 MB per backup, 75 MB combined media, 15 MB per media file. Only local player data is included; the paired player's private data is excluded. New exports use AES-256-GCM encryption. Legacy unencrypted v1 backups can still be imported. Losing the passphrase makes an encrypted backup unrecoverable.</p></article></section>}
       </section>
       {toast && <div className="toast" role="status">{toast}</div>}
     </main>
