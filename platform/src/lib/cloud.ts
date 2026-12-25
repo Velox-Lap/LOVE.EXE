@@ -192,6 +192,13 @@ export async function loadCoupleStatus(): Promise<CoupleStatus | null> {
   return row ? { coupleId: row.couple_id, status: row.status, memberCount: row.member_count } : null;
 }
 
+export async function leaveCouple(): Promise<string> {
+  if (!supabase) throw new Error('Cloud pairing is unavailable.');
+  const { data, error } = await supabase.rpc('leave_couple');
+  if (error) throw error;
+  return data as string;
+}
+
 export async function rotateCoupleInvite(inviteCode: string): Promise<string> {
   if (!supabase) throw new Error('Cloud sync is unavailable.');
   const { data, error } = await supabase.rpc('rotate_couple_invite', { p_invite_code: inviteCode });
