@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
-import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite, loadCoupleMessages, sendCoupleMessage, deleteCoupleMessage, subscribeCoupleMessages, loadCloudMedia, uploadCloudMedia, updateCloudMediaVisibility, deleteCloudMedia, leaveCouple, loadCoupleWorld, collectCoupleWorldFragment, syncCoupleWorldPosition, subscribeCoupleWorld } from './lib/cloud';
-import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
+import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite, loadCoupleMessages, sendCoupleMessage, deleteCoupleMessage, subscribeCoupleMessages, loadCloudMedia, uploadCloudMedia, updateCloudMediaVisibility, deleteCloudMedia, leaveCouple } from './lib/cloud';
+import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { createSequence, isAuthBurstSignal, matchesSequence, sequenceLengthForDifficulty } from './lib/gameLogic';
 import type { SequenceDifficulty } from './lib/gameLogic';
@@ -10,11 +10,10 @@ import { completeWorldQuestAtBeacon, stepWorld } from './lib/worldLogic';
 import { returnToWorldCheckpoint, setWorldCheckpoint } from './lib/worldCheckpoint';
 import { buildEncryptedBackup, parseBackup } from './lib/backup';
 import { createVoiceMessageMarker, parseVoiceMessageMarker } from './lib/voice';
-import { mergeWorldFragments } from './lib/worldSync';
+import PixelWorld from './components/PixelWorld';
 import { allPairsFound, createMemoryDeck, isMatchingPair } from './lib/memoryGame';
 import type { MemoryCard } from './lib/memoryGame';
 import { dateKey, getNextOccurrence, isValidDateOnly, sortEventsByNextOccurrence } from './lib/events';
-import type { SharedWorldPosition } from './lib/worldSync';
 import type { BackupData } from './lib/backup';
 
 const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
@@ -49,15 +48,6 @@ const DAILY_QUESTIONS = [
 ];
 
 const makeId = () => crypto.randomUUID();
-const WORLD_WIDTH = 12;
-const WORLD_HEIGHT = 8;
-const WORLD_BLOCKS = new Set(['4,0','4,1','4,2','4,3','8,2','8,3','8,4','8,5','1,6','2,6','3,6','9,6','10,6']);
-const WORLD_ITEMS = [
-  { id: 'memory-shard', x: 3, y: 2, glyph: '◆', label: 'Memory Shard' },
-  { id: 'signal-core', x: 9, y: 1, glyph: '✦', label: 'Signal Core' },
-  { id: 'dream-fragment', x: 7, y: 6, glyph: '◇', label: 'Dream Fragment' }
-];
-const DEFAULT_WORLD: WorldProgress = { x: 1, y: 1, collected: [], questComplete: false, checkpoint: { x: 1, y: 1 } };
 const readArrayAnswer = (value: string): string[] => { try { const parsed = JSON.parse(value); return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : []; } catch { return []; } };
 const displayAnswer = (question: (typeof QUESTION_BANK)[number], value?: string) => {
   if (!value) return '';
@@ -97,12 +87,6 @@ export default function App() {
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const [fileNameDraft, setFileNameDraft] = useState('untitled.txt');
   const [fileContentDraft, setFileContentDraft] = useState('');
-  const [worldProgress, setWorldProgress] = useState<WorldProgress>(DEFAULT_WORLD);
-  const [sharedWorldCollected, setSharedWorldCollected] = useState<string[]>([]);
-  const [partnerWorldPosition, setPartnerWorldPosition] = useState<SharedWorldPosition | null>(null);
-  const [worldSyncStatus, setWorldSyncStatus] = useState<'local' | 'syncing' | 'synced' | 'offline'>('local');
-  const worldPositionTimerRef = useRef<number | null>(null);
-  const [worldMessage, setWorldMessage] = useState('Find the three fragments and return to the central beacon.');
   const [databaseTable, setDatabaseTable] = useState('profiles');
   const [calcLeft, setCalcLeft] = useState('12');
   const [calcRight, setCalcRight] = useState('3');
@@ -264,76 +248,6 @@ export default function App() {
     }).catch(() => { if (active) showToast('Cloud media could not be loaded. Local files remain available.'); });
     return () => { active = false; };
   }, [cloudUserId, pairStatus?.coupleId, pairStatus?.status]);
-
-  useEffect(() => {
-    let active = true;
-    setWorldProgress(DEFAULT_WORLD);
-    if (activeProfile) {
-      void storage.getWorldProgress(activeProfile.id).then((saved) => {
-        if (active) setWorldProgress(saved ?? DEFAULT_WORLD);
-      }).catch(() => { if (active) setWorldMessage('World progress could not be loaded from local storage.'); });
-    }
-    return () => { active = false; };
-  }, [activeProfile?.id]);
-
-  useEffect(() => {
-    const coupleId = pairStatus?.status === 'active' ? pairStatus.coupleId : null;
-    if (!coupleId || !cloudUserId) {
-      setSharedWorldCollected([]);
-      setPartnerWorldPosition(null);
-      setWorldSyncStatus('local');
-      return;
-    }
-    let active = true;
-    setWorldSyncStatus('syncing');
-    const unsubscribe = subscribeCoupleWorld(
-      coupleId,
-      cloudUserId,
-      (fragments) => setSharedWorldCollected(mergeWorldFragments(fragments)),
-      (position) => setPartnerWorldPosition(position)
-    );
-    void loadCoupleWorld(coupleId, cloudUserId).then(({ collected, partner }) => {
-      if (!active) return;
-      setSharedWorldCollected(mergeWorldFragments(collected));
-      setPartnerWorldPosition(partner);
-      setWorldSyncStatus('synced');
-    }).catch(() => {
-      if (active) setWorldSyncStatus('offline');
-    });
-    return () => { active = false; unsubscribe(); };
-  }, [pairStatus?.coupleId, pairStatus?.status, cloudUserId]);
-
-  useEffect(() => {
-    const coupleId = pairStatus?.status === 'active' ? pairStatus.coupleId : null;
-    if (!coupleId || !cloudUserId || worldProgress.collected.length === 0) return;
-    let active = true;
-    void Promise.all(worldProgress.collected.map((fragment) =>
-      collectCoupleWorldFragment(coupleId, fragment as 'memory-shard' | 'signal-core' | 'dream-fragment')
-    )).then((results) => {
-      if (active) setSharedWorldCollected((current) => mergeWorldFragments(current, ...results, worldProgress.collected));
-    }).catch(() => {
-      if (active) setWorldSyncStatus('offline');
-    });
-    return () => { active = false; };
-  }, [pairStatus?.coupleId, pairStatus?.status, cloudUserId, worldProgress.collected.join(',')]);
-
-  useEffect(() => {
-    const coupleId = pairStatus?.status === 'active' ? pairStatus.coupleId : null;
-    if (!coupleId || !cloudUserId || !activeProfile || loading) return;
-    if (worldPositionTimerRef.current !== null) window.clearTimeout(worldPositionTimerRef.current);
-    worldPositionTimerRef.current = window.setTimeout(() => {
-      worldPositionTimerRef.current = null;
-      void syncCoupleWorldPosition(coupleId, cloudUserId, activeProfile.id, worldProgress.x, worldProgress.y)
-        .then(() => setWorldSyncStatus((current) => current === 'offline' ? current : 'synced'))
-        .catch(() => setWorldSyncStatus('offline'));
-    }, 300);
-    return () => {
-      if (worldPositionTimerRef.current !== null) {
-        window.clearTimeout(worldPositionTimerRef.current);
-        worldPositionTimerRef.current = null;
-      }
-    };
-  }, [pairStatus?.coupleId, pairStatus?.status, cloudUserId, activeProfile?.id, loading, worldProgress.x, worldProgress.y]);
 
   const syntheticNetworkEvents = [
     { id: 'evt-01', time: '12:00:01', source: 'LOCAL CLIENT', destination: 'SUPABASE AUTH', event: 'Anonymous session status check', severity: 'info', status: 'SIMULATED' },
@@ -562,107 +476,6 @@ export default function App() {
     const result = calcOperator === '+' ? left + right : calcOperator === '-' ? left - right : calcOperator === '*' ? left * right : left / right;
     setCalcResult(Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'Result out of range');
   }
-
-  const worldFragments = mergeWorldFragments(worldProgress.collected, sharedWorldCollected);
-
-  function moveWorld(dx: number, dy: number) {
-    if (!activeProfile) return;
-    const collected = worldFragments;
-    const effectiveProgress: WorldProgress = {
-      ...worldProgress,
-      collected,
-      questComplete: worldProgress.questComplete
-    };
-    const result = stepWorld(effectiveProgress, dx, dy, {
-      width: WORLD_WIDTH,
-      height: WORLD_HEIGHT,
-      blocked: WORLD_BLOCKS,
-      items: WORLD_ITEMS
-    });
-    if (result.progress.x === worldProgress.x && result.progress.y === worldProgress.y) return;
-    const nextLocalCollected = result.collectedItem
-      ? mergeWorldFragments(worldProgress.collected, [result.collectedItem.id])
-      : mergeWorldFragments(worldProgress.collected);
-    const next: WorldProgress = {
-      ...worldProgress,
-      x: result.progress.x,
-      y: result.progress.y,
-      collected: nextLocalCollected,
-      questComplete: worldProgress.questComplete
-    };
-    setWorldProgress(next);
-    if (result.collectedItem) {
-      setWorldMessage('Fragment recovered: ' + result.collectedItem.label + '.');
-    } else if (collected.length === WORLD_ITEMS.length && (worldProgress.x !== next.x || worldProgress.y !== next.y)) {
-      setWorldMessage('All shared fragments recovered. Return to the beacon at 6,3 and press INTERACT.');
-    }
-    void storage.saveWorldProgress(activeProfile.id, next).catch(() => setWorldMessage('Progress changed but could not be saved locally.'));
-  }
-
-  function setWorldCheckpointHere() {
-    if (!activeProfile) return;
-    const next = setWorldCheckpoint(worldProgress);
-    setWorldProgress(next);
-    void storage.saveWorldProgress(activeProfile.id, next)
-      .then(() => setWorldMessage('CHECKPOINT // Saved at ' + next.x + ',' + next.y + '.'))
-      .catch(() => setWorldMessage('Checkpoint set for this session, but local saving failed.'));
-  }
-
-  function returnToWorldCheckpointHere() {
-    if (!activeProfile) return;
-    const next = returnToWorldCheckpoint(worldProgress, { x: DEFAULT_WORLD.x, y: DEFAULT_WORLD.y });
-    setWorldProgress(next);
-    void storage.saveWorldProgress(activeProfile.id, next)
-      .then(() => setWorldMessage('CHECKPOINT // Restored at ' + next.x + ',' + next.y + '.'))
-      .catch(() => setWorldMessage('Checkpoint restored for this session, but local saving failed.'));
-  }
-
-  function interactWorld() {
-    if (!activeProfile) return;
-    if (Math.abs(worldProgress.x - 2) + Math.abs(worldProgress.y - 5) <= 1) {
-      setWorldMessage('NOVA // Welcome, explorer. The world is quiet, but its memories are scattered. Recover the three fragments together.');
-      return;
-    }
-    if (worldProgress.x === 6 && worldProgress.y === 3) {
-      if (worldProgress.questComplete) {
-        setWorldMessage('BEACON // Signal Garden restored. This explorer has completed the quest.');
-        return;
-      }
-      if (worldFragments.length === WORLD_ITEMS.length) {
-        const completed = completeWorldQuestAtBeacon(
-          worldProgress,
-          worldFragments,
-          WORLD_ITEMS.map((item) => item.id),
-          { x: 6, y: 3 }
-        );
-        setWorldProgress(completed);
-        void storage.saveWorldProgress(activeProfile.id, completed)
-          .catch(() => setWorldMessage('Quest completed in this session, but the local save failed. Export a backup before leaving.'));
-        setWorldMessage('BEACON // Signal Garden restored. Quest complete — all three fragments have been returned.');
-        return;
-      }
-      setWorldMessage('BEACON // ' + (WORLD_ITEMS.length - worldFragments.length) + ' fragments remain. Explore together and synchronize your discoveries.');
-      return;
-    }
-    setWorldMessage('No interaction nearby. Move beside NOVA or the central beacon.');
-  }
-
-  useEffect(() => {
-    if (activeApp !== 'world') return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && ['INPUT','TEXTAREA','SELECT'].includes(target.tagName)) return;
-      const directions: Record<string, [number, number]> = {
-        ArrowUp: [0,-1], w: [0,-1], ArrowDown: [0,1], s: [0,1],
-        ArrowLeft: [-1,0], a: [-1,0], ArrowRight: [1,0], d: [1,0]
-      };
-      const direction = directions[event.key];
-      if (direction) { event.preventDefault(); moveWorld(direction[0], direction[1]); }
-      if (event.key.toLowerCase() === 'e') { event.preventDefault(); interactWorld(); }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeApp, activeProfile?.id, worldProgress.x, worldProgress.y, worldProgress.questComplete, sharedWorldCollected.join(',')]);
 
   async function createCodeFile() {
     if (!activeProfile || activeVirtualFiles.length >= 100) { showToast('Virtual workspace limit reached (100 files per profile).'); return; }
@@ -996,10 +809,7 @@ export default function App() {
       const [localMemories, localAnswers, localAssets, localFiles, localAchievements, localEvents, activeId] = await Promise.all([
         storage.listMemories(), storage.listAnswers(), storage.listAssets(), storage.listVirtualFiles(), storage.listAchievements(), storage.listEvents(), storage.getActiveProfile()
       ]);
-      const progressEntries = await Promise.all(localProfiles.map(async (profile) => {
-        const progress = await storage.getWorldProgress(profile.id);
-        return progress ? { profileId: profile.id, progress } : null;
-      }));
+      const progressEntries = (await Promise.all(localProfiles.map((profile) => storage.listWorldProgress(profile.id)))).flat();
       const json = await buildEncryptedBackup({
         profiles: localProfiles,
         memories: localMemories,
@@ -1008,7 +818,7 @@ export default function App() {
         virtualFiles: localFiles,
         achievements: localAchievements,
         events: localEvents,
-        worldProgress: progressEntries.filter((entry): entry is { profileId: string; progress: WorldProgress } => entry !== null),
+        worldProgress: progressEntries,
         activeProfileId: activeId
       }, backupPassphrase);
       const file = new Blob([json], { type: 'application/json;charset=utf-8' });
@@ -1361,7 +1171,7 @@ export default function App() {
         {activeApp === 'calculator' && <section className="utility-page"><div className="gallery-toolbar"><div><div className="eyebrow">MATH TOOL / LOCAL</div><h2>Calculator.</h2><p>Basic arithmetic with input validation. No dynamic code evaluation.</p></div></div><article className="calculator-panel"><div className="calculator-display"><span>RESULT</span><strong>{calcResult}</strong></div><div className="calculator-inputs"><label>VALUE A<input type="number" value={calcLeft} onChange={(event) => setCalcLeft(event.target.value)} /></label><label>OPERATOR<select value={calcOperator} onChange={(event) => setCalcOperator(event.target.value)}><option value="+">Addition (+)</option><option value="-">Subtraction (−)</option><option value="*">Multiplication (×)</option><option value="/">Division (÷)</option></select></label><label>VALUE B<input type="number" value={calcRight} onChange={(event) => setCalcRight(event.target.value)} /></label></div><button className="primary-button" onClick={calculateResult}>CALCULATE ↗</button></article></section>}
         {activeApp === 'system' && <section className="utility-page"><div className="gallery-toolbar"><div><div className="eyebrow">SYSTEM MONITOR / SIMULATED TELEMETRY</div><h2>Workspace activity.</h2><p>These are application activity indicators derived from saved record counts, not measurements of your device CPU, RAM or battery.</p></div><div className="achievement-counter"><strong>{activityTotal}</strong><span>LOCAL RECORDS</span></div></div><div className="system-metrics">{simulatedMetrics.map((metric) => <article className="metric-card" key={metric.label}><div><span>{metric.label}</span><strong>{metric.value}%</strong></div><div className="metric-track"><i style={{ width: metric.value + '%' }} /></div><small>SIMULATED INDEX LOAD</small></article>)}</div><article className="editor-panel"><div className="panel-heading">STORAGE INVENTORY <span>LOCAL ONLY</span></div><div className="stat-row"><span>PROFILES</span><strong>{localProfiles.length}</strong></div><div className="stat-row"><span>MEMORIES</span><strong>{activeMemories.length}</strong></div><div className="stat-row"><span>ANSWERS</span><strong>{activeAnswers.length}</strong></div><div className="stat-row"><span>MEDIA FILES</span><strong>{activeAssets.length}</strong></div><div className="stat-row"><span>VIRTUAL FILES</span><strong>{activeVirtualFiles.length}</strong></div></article></section>}
         {activeApp === 'database' && <section className="database-page"><div className="gallery-toolbar"><div><div className="eyebrow">DATABASE EXPLORER / READ ONLY</div><h2>Local data index.</h2><p>Inspect records belonging to the active local profile. This view cannot execute SQL or modify database tables.</p></div></div><div className="database-layout"><aside className="file-list"><div className="panel-heading">LOCAL STORES</div>{databaseTables.map((table) => <button key={table.id} className={'virtual-file-row ' + (databaseTable === table.id ? 'selected' : '')} onClick={() => setDatabaseTable(table.id)}><span>▦</span><strong>{table.label}</strong><small>{table.rows.length} ROWS</small></button>)}</aside><article className="editor-panel database-view"><div className="panel-heading">{selectedDatabaseTable.label.toUpperCase()} <span>{selectedDatabaseTable.rows.length} ROWS</span></div><pre>{JSON.stringify(selectedDatabaseTable.rows, null, 2)}</pre></article></div></section>}
-        {activeApp === 'world' && <section className="pixel-world-page"><div className="gallery-toolbar"><div><div className="eyebrow">{pairStatus?.status === 'active' ? 'CO-OP WORLD / REALTIME SYNC' : 'MEMORY WORLD / LOCAL MODE'} · ZONE 01</div><h2>The Signal Garden.</h2><p>{pairStatus?.status === 'active' ? 'Explore together. Fragment discoveries and player positions synchronize between both paired accounts.' : 'Explore locally. Connect a paired account to share discoveries and live player positions.'}</p></div><div className="world-counter"><strong>{worldFragments.length} / {WORLD_ITEMS.length}</strong><span>SHARED FRAGMENTS</span><small>{pairStatus?.status === 'active' ? worldSyncStatus.toUpperCase() : 'LOCAL SAVE'}</small></div></div><div className="world-layout"><div className="world-scene"><div className="world-map" style={{ gridTemplateColumns: 'repeat(' + WORLD_WIDTH + ', minmax(0, 1fr))' }}>{Array.from({ length: WORLD_HEIGHT }, (_, y) => Array.from({ length: WORLD_WIDTH }, (_, x) => { const key = x + ',' + y; const blocked = WORLD_BLOCKS.has(key); const item = WORLD_ITEMS.find((entry) => entry.x === x && entry.y === y && !worldFragments.includes(entry.id)); const isPlayer = worldProgress.x === x && worldProgress.y === y; const isPartner = partnerWorldPosition?.x === x && partnerWorldPosition?.y === y; const isNpc = x === 2 && y === 5; const isBeacon = x === 6 && y === 3; return <div key={key} className={'world-tile ' + (blocked ? 'blocked' : '') + (isPlayer ? ' player-tile' : '') + (isPartner ? ' partner-tile' : '') + (isBeacon ? ' beacon-tile' : '')}>{isPlayer ? <span>🧑‍🚀</span> : isPartner ? <span>🌙</span> : item ? <span className="world-item">{item.glyph}</span> : isNpc ? <span className="world-npc">✿</span> : isBeacon ? <span className="world-beacon">◎</span> : blocked ? <span className="world-rock">▧</span> : null}</div>; }))}</div><div className="world-legend"><span>🧑‍🚀 YOU</span><span>🌙 PARTNER</span><span>✿ NOVA</span><span>◆ FRAGMENT</span><span>◎ BEACON</span></div>{pairStatus?.status === 'active' && <div className="world-presence"><span className={partnerWorldPosition ? 'presence-dot online' : 'presence-dot'} />{partnerWorldPosition ? 'PARTNER POSITION SYNCED' : 'WAITING FOR PARTNER IN THE WORLD'}</div>}</div><aside className="world-side-panel"><div className="panel-heading">MISSION STATUS <span>{worldProgress.questComplete ? 'COMPLETE' : worldFragments.length === WORLD_ITEMS.length ? 'RETURN TO BEACON' : pairStatus?.status === 'active' ? 'CO-OP ACTIVE' : 'LOCAL'}</span></div><h3>Restore the Signal Garden</h3><p>Collect the three lost fragments together, then return to the central beacon.</p><div className="panel-heading">FRAGMENT INVENTORY <span>{worldFragments.length} / {WORLD_ITEMS.length} RECOVERED</span></div><div className="world-quest-list">{WORLD_ITEMS.map((item) => <div key={item.id} className={worldFragments.includes(item.id) ? 'collected' : ''}><span>{worldFragments.includes(item.id) ? '✓' : '◇'}</span>{item.label}</div>)}</div><div className="world-dialogue"><span>NOVA / SYSTEM MESSAGE</span><p>{worldMessage}</p></div><div className="world-checkpoint"><div><span>LOCAL CHECKPOINT</span><strong>{worldProgress.checkpoint ? worldProgress.checkpoint.x + ', ' + worldProgress.checkpoint.y : DEFAULT_WORLD.x + ', ' + DEFAULT_WORLD.y}</strong></div><div><button type="button" onClick={setWorldCheckpointHere}>SET CHECKPOINT</button><button type="button" onClick={returnToWorldCheckpointHere}>RETURN TO CHECKPOINT</button></div></div><div className="world-controls"><button onClick={() => moveWorld(0,-1)}>▲</button><div><button onClick={() => moveWorld(-1,0)}>◀</button><button onClick={() => moveWorld(0,1)}>▼</button><button onClick={() => moveWorld(1,0)}>▶</button></div><button className="interact-button" onClick={interactWorld}>INTERACT / E</button></div><small>Keyboard: WASD / arrows to move · E to interact</small></aside></div></section>}
+        {activeApp === 'world' && <PixelWorld activeProfile={activeProfile} pairStatus={pairStatus} cloudUserId={cloudUserId} loading={loading} />}
         {activeApp === 'code' && <section className="code-studio-page"><div className="gallery-toolbar"><div><div className="eyebrow">CODE STUDIO / LOCAL EDITOR</div><h2>Build something.</h2><p>Edit JavaScript, TypeScript, Python, HTML, CSS and JSON text files in your virtual workspace. This editor does not execute code or access your device.</p></div><button className="primary-button" onClick={() => void createCodeFile()}>＋ NEW JS FILE</button></div><div className="code-studio-layout"><aside className="file-list"><div className="panel-heading">SOURCE FILES</div>{activeVirtualFiles.filter((file) => /\.(js|ts|py|html|css|json|md)$/i.test(file.name)).map((file) => <button className={'virtual-file-row ' + (selectedFileId === file.id ? 'selected' : '')} key={file.id} onClick={() => { setSelectedFileId(file.id); setFileNameDraft(file.name); setFileContentDraft(file.content); }}><span>{file.name.split('.').pop()?.toUpperCase()}</span><strong>{file.name}</strong><small>{new Date(file.updatedAt).toLocaleDateString()}</small></button>)}</aside><article className="editor-panel code-editor-panel"><div className="panel-heading">SOURCE EDITOR <span>NO EXECUTION</span></div>{selectedFileId && activeVirtualFiles.some((file) => file.id === selectedFileId) ? <><label htmlFor="code-file-name">FILE NAME</label><input id="code-file-name" value={fileNameDraft} onChange={(event) => setFileNameDraft(event.target.value)} maxLength={80} /><div className="code-editor-shell"><div className="line-numbers">{fileContentDraft.split('\n').map((_, index) => <span key={index}>{index + 1}</span>)}</div><textarea className="virtual-code-editor" value={fileContentDraft} onChange={(event) => setFileContentDraft(event.target.value)} rows={22} maxLength={50000} spellCheck={false} /></div><div className="virtual-file-actions"><button className="primary-button" onClick={() => void saveVirtualFile()}>SAVE SOURCE</button><button className="secondary-button" onClick={() => setActiveApp('files')}>OPEN FILE MANAGER</button></div></> : <div className="empty-state"><span>⌘</span><strong>NO SOURCE FILE SELECTED</strong><p>Create a JavaScript file or open a source file from the list.</p></div>}</article></div><p className="privacy-note">The editor stores text only. A sandboxed code execution engine is not enabled in this release; do not paste secrets, access tokens or private credentials into source files.</p></section>}
         {activeApp === 'files' && <section className="file-manager-page"><div className="gallery-toolbar"><div><div className="eyebrow">VIRTUAL FILESYSTEM / {activeVirtualFiles.length} FILES</div><h2>Your workspace.</h2><p>These files exist only inside LOVE.EXE. The app cannot browse, read or modify files on your device.</p></div><button className="primary-button" onClick={() => void createVirtualFile()}>＋ NEW FILE</button></div><div className="file-manager-layout"><aside className="file-list"><div className="panel-heading">WORKSPACE FILES <span>{activeVirtualFiles.length}/100</span></div>{activeVirtualFiles.length === 0 ? <p className="privacy-note">No files yet. Create a TXT or JSON document.</p> : activeVirtualFiles.map((file) => <button className={'virtual-file-row ' + (selectedFileId === file.id ? 'selected' : '')} key={file.id} onClick={() => { setSelectedFileId(file.id); setFileNameDraft(file.name); setFileContentDraft(file.content); }}><span>{file.name.toLowerCase().endsWith('.json') ? '{ }' : 'TXT'}</span><strong>{file.name}</strong><small>{new Date(file.updatedAt).toLocaleDateString()}</small></button>)}</aside><article className="editor-panel virtual-file-editor"><div className="panel-heading">DOCUMENT EDITOR <span>LOCAL ONLY</span></div>{selectedFileId && activeVirtualFiles.some((file) => file.id === selectedFileId) ? <><label htmlFor="virtual-file-name">FILE NAME</label><input id="virtual-file-name" value={fileNameDraft} onChange={(event) => setFileNameDraft(event.target.value)} maxLength={80} /><label htmlFor="virtual-file-content">CONTENT</label><textarea id="virtual-file-content" className="virtual-code-editor" value={fileContentDraft} onChange={(event) => setFileContentDraft(event.target.value)} rows={18} maxLength={50000} spellCheck={false} /><div className="virtual-file-actions"><button className="primary-button" onClick={() => void saveVirtualFile()}>SAVE FILE</button><button className="secondary-button" onClick={() => void deleteVirtualFile(selectedFileId)}>DELETE</button></div></> : <div className="empty-state"><span>▤</span><strong>SELECT A DOCUMENT</strong><p>Choose a file from the workspace or create a new one.</p></div>}</article></div><p className="privacy-note">Supported: plain text and JSON editing. Limits: 100 files per player, 50 KB per file. This is a sandboxed virtual filesystem, not access to your computer's storage.</p></section>}
         {activeApp === 'music' && <section className="music-page"><div className="gallery-toolbar"><div><div className="eyebrow">AUDIO DECK / LOCAL LIBRARY</div><h2>Sound archive.</h2><p>Play audio files you added to Media Gallery. Playback stays on this device; no external tracks are bundled.</p></div><button className="secondary-button" onClick={() => setActiveApp('gallery')}>＋ ADD AUDIO</button></div><div className="music-library">{activeAssets.filter((asset) => asset.mimeType.startsWith('audio/')).length === 0 ? <div className="empty-state"><span>♫</span><strong>NO AUDIO TRACKS</strong><p>Add an audio file in Media Gallery to play it here.</p></div> : activeAssets.filter((asset) => asset.mimeType.startsWith('audio/')).map((asset, index) => <article className="music-track" key={asset.id}><div className="music-track-icon">♫</div><div className="music-track-info"><strong>{asset.name}</strong><span>LOCAL TRACK / {String(index + 1).padStart(2,'0')} · {(asset.size / 1024 / 1024).toFixed(2)} MB</span><AssetPreview asset={asset} /></div></article>)}</div><p className="privacy-note">Audio files are stored locally in IndexedDB and may be removed by clearing browser storage. Only use audio files you have permission to store and play.</p></section>}
