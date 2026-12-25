@@ -71,6 +71,17 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     }
   });
 
+  test('plays a Memory Match round and tracks player moves', async ({ page }) => {
+    await bootAsGuest(page);
+    await page.getByRole('button', { name: /Arcade Lab/i }).click();
+    await page.getByRole('heading', { name: 'Memory Match' }).waitFor();
+    await page.getByRole('button', { name: 'START MEMORY GAME' }).click();
+    await page.getByRole('button', { name: 'Reveal card 1' }).click();
+    await page.getByRole('button', { name: 'Reveal card 2' }).click();
+    await expect(page.locator('.memory-game-status')).toContainText('1');
+    await expect(page.locator('.memory-game-grid .memory-game-tile')).toHaveCount(12);
+  });
+
   test('creates a private yearly event and exposes its in-app reminder state', async ({ page }) => {
     await bootAsGuest(page);
     await page.getByRole('button', { name: /Events & Reminders/i }).click();
