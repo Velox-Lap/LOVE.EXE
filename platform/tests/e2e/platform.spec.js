@@ -96,6 +96,24 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     }
   });
 
+  test('plays Signal Sequence in easy mode with the generated pattern', async ({ page }) => {
+    await bootAsGuest(page);
+    await page.getByRole('button', { name: /Arcade Lab/i }).click();
+    const game = page.locator('.game-card').filter({ has: page.getByRole('heading', { name: 'Signal Sequence' }) });
+    await game.getByLabel('DIFFICULTY').selectOption('easy');
+    await game.getByRole('button', { name: 'NEW SEQUENCE' }).click();
+    const display = game.locator('.sequence-display');
+    const generated = (await display.textContent()) ?? '';
+    expect(generated).toMatch(/^[1-4](\s+·\s+[1-4]){3}$/);
+    await expect(display).toContainText('●', { timeout: 6500 });
+    await expect(game.getByRole('button', { name: '1', exact: true })).toBeEnabled();
+    for (const digit of generated.split('·').map((part) => part.trim())) {
+      await game.getByRole('button', { name: digit, exact: true }).click();
+    }
+    await game.getByRole('button', { name: 'CHECK' }).click();
+    await expect(game.locator('.game-result')).toContainText('SEQUENCE MATCHED');
+  });
+
   test('plays a Memory Match round and tracks player moves', async ({ page }) => {
     await bootAsGuest(page);
     await page.getByRole('button', { name: /Arcade Lab/i }).click();
