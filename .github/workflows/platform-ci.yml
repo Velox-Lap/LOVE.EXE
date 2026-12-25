@@ -30,13 +30,12 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Playwright runner
-        run: npm install --no-audit --no-fund
-      - name: Install Chromium browser
-        run: npx playwright install --with-deps chromium
       - name: Install dependencies
         working-directory: platform
         run: npm install --no-audit --no-fund
+      - name: Install Chromium browser
+        working-directory: platform
+        run: npx playwright install --with-deps chromium
       - name: Dependency security report
         working-directory: platform
         run: |
@@ -52,4 +51,5 @@ jobs:
         working-directory: platform
         run: npm run build
       - name: Platform multi-viewport browser acceptance
-        run: npx playwright test --config platform/playwright.config.js
+        working-directory: platform
+        run: npx playwright test --config playwright.config.js
