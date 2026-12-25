@@ -76,8 +76,8 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     await page.getByRole('button', { name: /Arcade Lab/i }).click();
     await page.getByRole('heading', { name: 'Memory Match' }).waitFor();
     await page.getByRole('button', { name: 'START MEMORY GAME' }).click();
-    await page.getByRole('button', { name: 'Reveal card 1' }).click();
-    await page.getByRole('button', { name: 'Reveal card 2' }).click();
+    await page.getByRole('button', { name: 'Reveal card 1', exact: true }).click();
+    await page.getByRole('button', { name: 'Reveal card 2', exact: true }).click();
     await expect(page.locator('.memory-game-status')).toContainText('1');
     await expect(page.locator('.memory-game-grid .memory-game-tile')).toHaveCount(12);
   });
