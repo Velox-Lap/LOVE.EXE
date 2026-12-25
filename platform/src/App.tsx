@@ -6,8 +6,6 @@ import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord,
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { createSequence, isAuthBurstSignal, matchesSequence, sequenceLengthForDifficulty } from './lib/gameLogic';
 import type { SequenceDifficulty } from './lib/gameLogic';
-import { completeWorldQuestAtBeacon, stepWorld } from './lib/worldLogic';
-import { returnToWorldCheckpoint, setWorldCheckpoint } from './lib/worldCheckpoint';
 import { buildEncryptedBackup, parseBackup } from './lib/backup';
 import { createVoiceMessageMarker, parseVoiceMessageMarker } from './lib/voice';
 import PixelWorld from './components/PixelWorld';
