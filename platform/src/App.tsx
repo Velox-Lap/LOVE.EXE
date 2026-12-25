@@ -85,6 +85,7 @@ export default function App() {
   const [events, setEvents] = useState<PersonalEvent[]>([]);
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState(() => dateKey(new Date()));
+  const [todayKey, setTodayKey] = useState(() => dateKey(new Date()));
   const [eventKind, setEventKind] = useState<PersonalEvent['kind']>('custom');
   const [eventRecurrence, setEventRecurrence] = useState<PersonalEvent['recurrence']>('yearly');
   const [eventReminderEnabled, setEventReminderEnabled] = useState(true);
@@ -155,6 +156,19 @@ export default function App() {
     }
     recordingStreamRef.current?.getTracks().forEach((track) => track.stop());
     recordingStreamRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    const refreshDate = () => {
+      const next = dateKey(new Date());
+      setTodayKey((current) => current === next ? current : next);
+    };
+    const interval = window.setInterval(refreshDate, 60_000);
+    document.addEventListener('visibilitychange', refreshDate);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshDate);
+    };
   }, []);
 
   useEffect(() => {
@@ -365,8 +379,9 @@ export default function App() {
 
   useEffect(() => {
     if (!activeProfile || activeEvents.length === 0) return;
-    const today = dateKey(new Date());
-    const due = activeEvents.filter((event) => event.reminderEnabled && event.lastReminderDate !== today && getNextOccurrence(event)?.daysUntil === 0);
+    const today = todayKey;
+    const todayDate = new Date(today + 'T00:00:00');
+    const due = activeEvents.filter((event) => event.reminderEnabled && event.lastReminderDate !== today && getNextOccurrence(event, todayDate)?.daysUntil === 0);
     if (due.length === 0) return;
     const updatedAt = new Date().toISOString();
     const dueIds = new Set(due.map((event) => event.id));
@@ -375,7 +390,7 @@ export default function App() {
     void Promise.all(updated.filter((event) => dueIds.has(event.id)).map((event) => storage.saveEvent(event)))
       .catch(() => setToast('A due reminder was shown, but its reminder state could not be saved.'));
     setToast(due.length === 1 ? 'Reminder: ' + due[0].title + ' is today.' : 'Reminders: ' + due.length + ' saved events are today.');
-  }, [activeProfile?.id, events]);
+  }, [activeProfile?.id, events, todayKey]);
   const unlockedAchievements = useMemo(() => achievementCandidates.map(({ eligible, ...item }) => ({ ...item, unlocked: eligible || earnedAchievementIds.has(item.id) })), [achievementCandidates, earnedAchievementIds]);
 
   useEffect(() => {
