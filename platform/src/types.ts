@@ -22,11 +22,15 @@ export type AchievementRecord = { id: string; profileId: string; achievementId: 
 
 export type WorldProgress = { x: number; y: number; collected: string[]; questComplete: boolean };
 
+export type EventKind = 'birthday' | 'anniversary' | 'milestone' | 'custom';
+export type EventRecurrence = 'once' | 'yearly';
+export type PersonalEvent = { id: string; profileId: string; title: string; kind: EventKind; date: string; recurrence: EventRecurrence; reminderEnabled: boolean; lastReminderDate?: string; createdAt: string; updatedAt: string };
+
 export type VirtualFile = { id: string; profileId: string; name: string; content: string; updatedAt: string };
 
 export type MediaAsset = { id: string; profileId: string; name: string; mimeType: string; size: number; createdAt: string; blob: Blob; ownerId?: string; coupleId?: string; bucketId?: string; objectPath?: string; visibility?: 'private' | 'shared' };
 
-export type AppId = 'overview' | 'memories' | 'gallery' | 'timeline' | 'files' | 'code' | 'world' | 'database' | 'system' | 'calculator' | 'network' | 'security' | 'music' | 'chat' | 'achievements' | 'questions' | 'games' | 'terminal' | 'settings';
+export type AppId = 'overview' | 'events' | 'memories' | 'gallery' | 'timeline' | 'files' | 'code' | 'world' | 'database' | 'system' | 'calculator' | 'network' | 'security' | 'music' | 'chat' | 'achievements' | 'questions' | 'games' | 'terminal' | 'settings';
 export type QuestionAnswer = {
   id: string;
   profileId: string;
