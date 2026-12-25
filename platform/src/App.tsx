@@ -25,7 +25,7 @@ const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'timeline', label: 'Memory Timeline', icon: '◷', hint: 'A chronological view of saved moments' },
   { id: 'files', label: 'File Manager', icon: '▤', hint: 'Manage files inside your virtual workspace' },
   { id: 'code', label: 'Code Studio', icon: '</>', hint: 'Edit code files in a local workspace' },
-  { id: 'world', label: 'Pixel World', icon: '✧', hint: 'Explore a small persistent RPG world' },
+  { id: 'world', label: 'Pixel World', icon: '✧', hint: 'Explore a three-zone co-op RPG campaign' },
   { id: 'database', label: 'Database Explorer', icon: '▦', hint: 'Inspect local records in read-only mode' },
   { id: 'system', label: 'System Monitor', icon: '◫', hint: 'View simulated workspace activity' },
   { id: 'calculator', label: 'Calculator', icon: '∑', hint: 'A compact arithmetic workstation' },
