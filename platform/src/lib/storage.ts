@@ -1,4 +1,5 @@
 import type { AchievementRecord, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from '../types';
+import type { BackupData } from './backup';
 
 const DB_NAME = 'love-exe-platform';
 const DB_VERSION = 5;
@@ -61,6 +62,24 @@ export const storage = {
   deleteVirtualFile: (id: string) => requestValue<undefined>(FILE_STORE, 'readwrite', (store) => store.delete(id)),
   listAchievements: () => requestValue<AchievementRecord[]>(ACHIEVEMENT_STORE, 'readonly', (store) => store.getAll()),
   saveAchievement: (record: AchievementRecord) => requestValue<IDBValidKey>(ACHIEVEMENT_STORE, 'readwrite', (store) => store.put(record)),
+  importBackup: async (data: BackupData): Promise<void> => {
+    const db = await openDatabase();
+    return new Promise<void>((resolve, reject) => {
+      const stores = [PROFILE_STORE, MEMORY_STORE, ANSWER_STORE, ASSET_STORE, FILE_STORE, ACHIEVEMENT_STORE, META_STORE];
+      const tx = db.transaction(stores, 'readwrite');
+      for (const item of data.profiles) tx.objectStore(PROFILE_STORE).put(item);
+      for (const item of data.memories) tx.objectStore(MEMORY_STORE).put(item);
+      for (const item of data.answers) tx.objectStore(ANSWER_STORE).put(item);
+      for (const item of data.assets) tx.objectStore(ASSET_STORE).put(item);
+      for (const item of data.virtualFiles) tx.objectStore(FILE_STORE).put(item);
+      for (const item of data.achievements) tx.objectStore(ACHIEVEMENT_STORE).put(item);
+      for (const item of data.worldProgress) tx.objectStore(META_STORE).put({ key: 'world:' + item.profileId, value: item.progress });
+      if (data.activeProfileId) tx.objectStore(META_STORE).put({ key: 'active-profile', value: data.activeProfileId });
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { const error = tx.error ?? new Error('Backup import failed.'); db.close(); reject(error); };
+      tx.onabort = () => { const error = tx.error ?? new Error('Backup import was cancelled.'); db.close(); reject(error); };
+    });
+  },
   getWorldProgress: async (profileId: string) => {
     const result = await requestValue<{ key: string; value: WorldProgress } | undefined>(META_STORE, 'readonly', (store) => store.get('world:' + profileId));
     return result?.value ?? null;
