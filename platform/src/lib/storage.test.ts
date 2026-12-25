@@ -56,6 +56,7 @@ describe('IndexedDB persistence', () => {
     const memory: MemoryRecord = { id: 'restore-m1', profileId: profile.id, title: 'Restored memory', body: 'Backup content', category: 'Journal', visibility: 'private', createdAt: '2026-12-25T00:00:00.000Z' };
     const answer: QuestionAnswer = { id: profile.id + ':q1', profileId: profile.id, questionId: 'q1', answer: 'Ocean', visibility: 'shared', updatedAt: '2026-12-25T00:00:00.000Z' };
     const asset: MediaAsset = { id: 'restore-a1', profileId: profile.id, name: 'note.wav', mimeType: 'audio/wav', size: 4, createdAt: '2026-12-25T00:00:00.000Z', blob: new Blob(['tone'], { type: 'audio/wav' }) };
+    await storage.saveAsset({ ...asset, ownerId: 'owner-1', visibility: 'private', bucketId: 'love-media', objectPath: 'owner-1/' + profile.id + '/restore-a1.wav' });
     const file: VirtualFile = { id: 'restore-f1', profileId: profile.id, name: 'hello.txt', content: 'hello world', updatedAt: '2026-12-25T00:00:00.000Z' };
     const achievement: AchievementRecord = { id: profile.id + ':first-memory', profileId: profile.id, achievementId: 'first-memory', unlockedAt: '2026-12-25T00:00:00.000Z' };
     const progress: WorldProgress = { x: 4, y: 3, collected: ['memory-shard'], questComplete: false };
@@ -66,8 +67,11 @@ describe('IndexedDB persistence', () => {
     expect(await storage.listProfiles()).toEqual([profile]);
     expect(await storage.listMemories()).toEqual([memory]);
     expect(await storage.listAnswers()).toEqual([answer]);
-    expect((await storage.listAssets())[0].name).toBe('note.wav');
-    expect((await storage.listAssets())[0].blob).toBeInstanceOf(Blob);
+    const restoredAssets = await storage.listAssets();
+    expect(restoredAssets[0].name).toBe('note.wav');
+    expect(restoredAssets[0].blob).toBeInstanceOf(Blob);
+    expect(restoredAssets[0].objectPath).toBe('owner-1/' + profile.id + '/restore-a1.wav');
+    expect(restoredAssets[0].ownerId).toBe('owner-1');
     expect(await storage.listVirtualFiles()).toEqual([file]);
     expect(await storage.listAchievements()).toEqual([achievement]);
     expect(await storage.getWorldProgress(profile.id)).toEqual(progress);
