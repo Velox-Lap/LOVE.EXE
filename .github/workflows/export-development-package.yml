@@ -1,0 +1,83 @@
+name: Export Development Package
+
+on:
+  push:
+    branches:
+      - feat/platform-foundation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact source revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+
+      - name: Assemble cross-platform source package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p package
+          git archive "${GITHUB_SHA}" | tar -x -C package
+
+          cat > package/platform/.env.example <<'EOF'
+          # Optional Supabase cloud configuration.
+          # Copy this file to .env.local and fill in your own project values.
+          # Leave blank to run the platform in local-first mode.
+          VITE_SUPABASE_URL=
+          VITE_SUPABASE_PUBLISHABLE_KEY=
+          EOF
+
+          cat > package/DEVELOPMENT-PACKAGE.md <<'EOF'
+          # LOVE.EXE Development Package
+
+          This package contains the tracked source files from the feature branch at the exact commit recorded in PACKAGE-METADATA.txt.
+
+          ## Requirements
+          - Node.js 22 LTS (or a compatible current Node.js 22 release)
+          - npm
+          - A modern browser
+
+          ## Main platform (React + Vite)
+          1. Open a terminal in the `platform` directory.
+          2. Copy `.env.example` to `.env.local`.
+          3. Optionally configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Keep private/service-role keys out of Vite environment files.
+          4. Run `npm install`.
+          5. Run `npm run dev` and open the local URL printed by Vite.
+
+          ## Verify and build
+          - `npm test`
+          - `npm run build`
+          - `npm run preview`
+
+          ## Legacy static experience
+          The repository root contains the static birthday experience. Serve the root directory with a local HTTP server, for example `python -m http.server 8000`, then open `http://localhost:8000`.
+
+          ## Notes
+          - The ZIP contains source and tracked project assets, not node_modules or Git history.
+          - Install dependencies separately with npm on each machine.
+          - Supabase cloud features require your own project configuration and enabled Anonymous Sign-In.
+          - Never commit credentials or Supabase service-role keys.
+          - This archive is a source package, not a directly executable ZIP. Extract it or import it into an IDE that supports ZIP project import.
+          EOF
+
+          printf 'Repository: %s\nBranch: %s\nCommit: %s\nCreated UTC: %s\n' \
+            "${GITHUB_REPOSITORY}" "${GITHUB_REF_NAME}" "${GITHUB_SHA}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            > package/PACKAGE-METADATA.txt
+
+          cd package
+          zip -qr ../LOVE.EXE-Development-Package.zip .
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LOVE.EXE-Development-Package
+          path: LOVE.EXE-Development-Package.zip
+          if-no-files-found: error
+          retention-days: 14
