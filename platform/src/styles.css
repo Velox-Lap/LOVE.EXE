@@ -256,3 +256,8 @@ button, input, textarea, select {
 .chat-voice>small{font:9px var(--mono);color:var(--muted)}
 .voice-tools button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:540px){.voice-tools{align-items:stretch;flex-direction:column}.voice-tools button{width:100%}.chat-voice audio{width:100%}}
+
+
+/* Explicit destructive action affordance */
+.danger-button{border-color:#76414c!important;color:#ffc0cc!important;background:#24131d!important}
+.danger-button:hover:not(:disabled){border-color:#b95b70!important;background:#321824!important}
