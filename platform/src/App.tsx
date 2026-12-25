@@ -92,7 +92,13 @@ export default function App() {
   const [networkFilter, setNetworkFilter] = useState<'all' | 'info' | 'warning'>('all');
   const [coupleMessages, setCoupleMessages] = useState<CoupleMessage[]>([]);
   const [messageDraft, setMessageDraft] = useState('');
-  const [messageBusy, setMessageBusy] = useState(false);\n  const [voiceRecording, setVoiceRecording] = useState(false);\n  const [voiceBusy, setVoiceBusy] = useState(false);\n  const recorderRef = useRef<MediaRecorder | null>(null);\n  const recordingStreamRef = useRef<MediaStream | null>(null);\n  const voiceChunksRef = useRef<BlobPart[]>([]);\n  const voiceTimerRef = useRef<number | null>(null);
+  const [messageBusy, setMessageBusy] = useState(false);
+  const [voiceRecording, setVoiceRecording] = useState(false);
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordingStreamRef = useRef<MediaStream | null>(null);
+  const voiceChunksRef = useRef<BlobPart[]>([]);
+  const voiceTimerRef = useRef<number | null>(null);
   const [answers, setAnswers] = useState<QuestionAnswer[]>([]);
   const [questionCategory, setQuestionCategory] = useState<string>('All');
   const [selectedQuestionId, setSelectedQuestionId] = useState(QUESTION_BANK[0].id);
