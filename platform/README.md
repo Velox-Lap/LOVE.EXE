@@ -32,10 +32,10 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - One-time, high-entropy invite tokens for two-account pairing; the database stores only token hashes.
 - Private two-player text messaging with Supabase Realtime, sender-only deletion and RLS-enforced pair membership.
 - Server-enforced RLS for paired-player shared reads; private records remain owner-only and shared records are read-only to the other account.
-- Local media gallery for image and audio files, capped at 50 files per profile and 15 MB per file.
+- Local-first media gallery for images and audio, capped at 50 files per profile and 15 MB per file.
+- Private Supabase Storage sync for media up to 6 MB per file, with explicit owner-controlled sharing to an active paired account and RLS on both metadata and storage objects.
 - Local Music Player for uploaded audio files.
 - Synthetic Network Monitor and Security Center with explicit privacy boundaries.
-- Local Music Player for uploaded audio files.
 - Chronological memory timeline combining written memories and local media.
 - Virtual File Manager with per-player TXT/JSON create, edit, save and delete operations in an isolated IndexedDB filesystem.
 - Code Studio text editor for JS/TS/Python/HTML/CSS/JSON files (editing only; no code execution).
@@ -51,7 +51,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - A browser's anonymous Supabase identity is not the same as a verified person. Two local profiles on one browser share that identity.
 - Cross-device pairing connects two anonymous browser identities. It does not provide account recovery.
 - Clearing browser storage can permanently remove the anonymous session and local media. Recovery and device migration are not implemented.
-- Image and audio files in Media Gallery are stored locally in IndexedDB only. They are not uploaded to Supabase and are not shared across devices.
+- Media Gallery stores every file locally in IndexedDB first. When cloud sync is connected, files up to 6 MB can also upload to a private Supabase Storage bucket; sharing is opt-in and restricted to the active paired account. Larger files remain local.
 - Text memories and question answers can sync to Supabase. Only records explicitly marked shared are readable by the paired account.
 - Paired player profile names are visible for identification. Private memories and private answers are not returned by the shared-read policies.
 - Do not store passwords, account credentials, highly sensitive information or identifying private details.
@@ -60,20 +60,12 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 Automated tests cover question-bank integrity, supported answer schemas, sequence evaluation, synthetic lab answer validation, Pixel World movement, map boundaries, collectible progression, and IndexedDB CRUD for profiles, memories, answers, media, virtual files and world saves. The deployment build checks TypeScript and produces the Vite bundle. A full two-device, real-browser end-to-end test still requires two independent browser sessions and manual verification of Supabase Anonymous Sign-In, invite consumption, RLS visibility, media persistence and mobile layouts.
 
-## Not yet implemented
+## Remaining development work
 
-- Cloud media upload and cross-device media sharing.
-- Account recovery, unpairing, and identity transfer.
+- Account recovery, unpairing, and secure identity transfer.
+- Voice-message recording and attachment sharing in private chat.
 - Realtime co-op world and synchronized multiplayer.
-- Voice-message recording and attachment sharing.
 - Larger pixel RPG world, branching NPC dialogue, more quests, save slots and co-op.
 - Sandboxed code execution, advanced database query console and additional virtual desktop utilities.
-- Real AI integrations or external notifications.
-- Cloud media upload and cross-device media sharing.
-- Account recovery, unpairing, and identity transfer.
-- Realtime co-op world and synchronized multiplayer.
-- Voice-message recording and attachment sharing.
-- Larger pixel RPG world, branching NPC dialogue, more quests, save slots and co-op.
-- Sandboxed code execution, advanced database query console and additional virtual desktop utilities.
-- Real AI integrations or external notifications.
+- Optional AI integrations and external notifications; these require explicit provider credentials and configuration.
 
