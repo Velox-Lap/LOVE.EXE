@@ -9,6 +9,7 @@ const sample: BackupData = {
   assets: [{ id: 'a1', profileId: 'p1', name: 'photo.png', mimeType: 'image/png', size: 4, createdAt: '2026-12-25T00:00:00.000Z', blob: new Blob(['test'], { type: 'image/png' }) }],
   virtualFiles: [{ id: 'f1', profileId: 'p1', name: 'note.txt', content: 'hello', updatedAt: '2026-12-25T00:00:00.000Z' }],
   achievements: [{ id: 'p1:first-memory', profileId: 'p1', achievementId: 'first-memory', unlockedAt: '2026-12-25T00:00:00.000Z' }],
+  events: [{ id: 'e1', profileId: 'p1', title: 'Anniversary', kind: 'anniversary', date: '2027-07-31', recurrence: 'yearly', reminderEnabled: true, createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' }],
   worldProgress: [{ profileId: 'p1', progress: { x: 3, y: 2, collected: ['memory-shard'], questComplete: false } }],
   activeProfileId: 'p1'
 };
@@ -22,6 +23,7 @@ describe('LOVE.EXE local backup format', () => {
     expect(restored.answers).toEqual(sample.answers);
     expect(restored.virtualFiles).toEqual(sample.virtualFiles);
     expect(restored.achievements).toEqual(sample.achievements);
+    expect(restored.events).toEqual(sample.events);
     expect(restored.worldProgress).toEqual(sample.worldProgress);
     expect(restored.activeProfileId).toBe('p1');
     expect(await restored.assets[0].blob.text()).toBe('test');
@@ -40,7 +42,23 @@ describe('LOVE.EXE local backup format', () => {
     const restored = await parseBackup(encrypted, passphrase);
     expect(restored.profiles).toEqual(sample.profiles);
     expect(restored.memories).toEqual(sample.memories);
+    expect(restored.events).toEqual(sample.events);
     expect(await restored.assets[0].blob.text()).toBe('test');
+  });
+
+  it('imports legacy backups that predate the events collection', async () => {
+    const json = await buildBackup(sample);
+    const legacy = JSON.parse(json) as { data: Record<string, unknown> };
+    delete legacy.data.events;
+    const restored = await parseBackup(JSON.stringify(legacy));
+    expect(restored.events).toEqual([]);
+  });
+
+  it('rejects malformed calendar dates in event records', async () => {
+    const json = await buildBackup(sample);
+    const altered = JSON.parse(json) as { data: { events: Array<{ date: string }> } };
+    altered.data.events[0].date = '2027-02-29';
+    await expect(parseBackup(JSON.stringify(altered))).rejects.toThrow(/invalid event record/);
   });
 
   it('rejects an incorrect encrypted-backup passphrase', async () => {
