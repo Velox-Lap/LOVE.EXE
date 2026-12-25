@@ -10,7 +10,11 @@ const sample: BackupData = {
   virtualFiles: [{ id: 'f1', profileId: 'p1', name: 'note.txt', content: 'hello', updatedAt: '2026-12-25T00:00:00.000Z' }],
   achievements: [{ id: 'p1:first-memory', profileId: 'p1', achievementId: 'first-memory', unlockedAt: '2026-12-25T00:00:00.000Z' }],
   events: [{ id: 'e1', profileId: 'p1', title: 'Anniversary', kind: 'anniversary', date: '2027-07-31', recurrence: 'yearly', reminderEnabled: true, createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' }],
-  worldProgress: [\n    { profileId: 'p1', zoneId: 'signal-garden', progress: { zoneId: 'signal-garden', x: 3, y: 2, collected: ['memory-shard'], questComplete: false, checkpoint: { x: 2, y: 5 }, inventory: [], dialogueChoices: { nova: 'garden-hint' } } },\n    { profileId: 'p1', zoneId: 'neon-ruins', progress: { zoneId: 'neon-ruins', x: 9, y: 2, collected: ['rust-key'], questComplete: false, inventory: ['memory-seed'], dialogueChoices: { echo: 'ruins-route' } } },\n    { profileId: 'p1', zoneId: 'aurora-archive', progress: { zoneId: 'aurora-archive', x: 1, y: 1, collected: [], questComplete: false, inventory: ['memory-seed', 'neon-emblem'], dialogueChoices: {} } }\n  ],
+  worldProgress: [
+    { profileId: 'p1', zoneId: 'signal-garden', progress: { zoneId: 'signal-garden', x: 3, y: 2, collected: ['memory-shard'], questComplete: false, checkpoint: { x: 2, y: 5 }, inventory: [], dialogueChoices: { nova: 'garden-hint' } } },
+    { profileId: 'p1', zoneId: 'neon-ruins', progress: { zoneId: 'neon-ruins', x: 9, y: 2, collected: ['rust-key'], questComplete: false, inventory: ['memory-seed'], dialogueChoices: { echo: 'ruins-route' } } },
+    { profileId: 'p1', zoneId: 'aurora-archive', progress: { zoneId: 'aurora-archive', x: 1, y: 1, collected: [], questComplete: false, inventory: ['memory-seed', 'neon-emblem'], dialogueChoices: {} } }
+  ],
   activeProfileId: 'p1'
 };
 
