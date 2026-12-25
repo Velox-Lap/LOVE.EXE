@@ -578,7 +578,7 @@ export default function App() {
       showToast('Sync this file to your cloud account before changing its visibility.');
       return;
     }
-    const visibility = asset.visibility === 'shared' ? 'private' : 'shared';
+    const visibility: 'private' | 'shared' = asset.visibility === 'shared' ? 'private' : 'shared';
     if (visibility === 'shared' && pairStatus?.status !== 'active') {
       showToast('An active pair is required before sharing media.');
       return;
