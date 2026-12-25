@@ -199,22 +199,25 @@ export async function leaveCouple(): Promise<string> {
   return data as string;
 }
 
-import type { SharedWorldPosition, WorldFragmentId } from './worldSync';
+import type { SharedWorldPosition } from './worldSync';
+import type { WorldItemId, WorldZoneId } from './worldContent';
 
-export async function loadCoupleWorld(coupleId: string, userId: string): Promise<{ collected: string[]; partner: SharedWorldPosition | null }> {
-  if (!supabase) return { collected: [], partner: null };
+export async function loadCoupleWorld(coupleId: string, userId: string, zoneId: WorldZoneId): Promise<{ collected: string[]; questComplete: boolean; partner: SharedWorldPosition | null }> {
+  if (!supabase) return { collected: [], questComplete: false, partner: null };
   const [stateResult, playerResult] = await Promise.all([
-    supabase.from('couple_world_state').select('collected_fragments').eq('couple_id', coupleId).maybeSingle(),
-    supabase.from('couple_world_players').select('user_id,profile_id,x,y,updated_at').eq('couple_id', coupleId).neq('user_id', userId).maybeSingle()
+    supabase.from('couple_world_zone_state').select('collected_items,quest_complete').eq('couple_id', coupleId).eq('zone_id', zoneId).maybeSingle(),
+    supabase.from('couple_world_players').select('user_id,profile_id,zone_id,x,y,updated_at').eq('couple_id', coupleId).eq('zone_id', zoneId).neq('user_id', userId).maybeSingle()
   ]);
   if (stateResult.error) throw stateResult.error;
   if (playerResult.error) throw playerResult.error;
   const row = playerResult.data;
   return {
-    collected: stateResult.data?.collected_fragments ?? [],
+    collected: stateResult.data?.collected_items ?? [],
+    questComplete: Boolean(stateResult.data?.quest_complete),
     partner: row ? {
       userId: row.user_id,
       profileId: row.profile_id,
+      zoneId: row.zone_id as WorldZoneId,
       x: row.x,
       y: row.y,
       updatedAt: row.updated_at
@@ -222,23 +225,34 @@ export async function loadCoupleWorld(coupleId: string, userId: string): Promise
   };
 }
 
-export async function collectCoupleWorldFragment(coupleId: string, fragmentId: WorldFragmentId): Promise<string[]> {
+export async function collectCoupleWorldItem(coupleId: string, zoneId: WorldZoneId, itemId: WorldItemId): Promise<string[]> {
   if (!supabase) throw new Error('Shared world is unavailable.');
-  const { data, error } = await supabase.rpc('collect_couple_world_fragment', {
+  const { data, error } = await supabase.rpc('collect_couple_world_item', {
     p_couple_id: coupleId,
-    p_fragment_id: fragmentId
+    p_zone_id: zoneId,
+    p_item_id: itemId
   });
   if (error) throw error;
   return Array.isArray(data) ? data as string[] : [];
 }
 
-export async function syncCoupleWorldPosition(coupleId: string, userId: string, profileId: string, x: number, y: number): Promise<void> {
+export async function completeCoupleWorldQuest(coupleId: string, zoneId: WorldZoneId): Promise<boolean> {
+  if (!supabase) throw new Error('Shared world is unavailable.');
+  const { data, error } = await supabase.rpc('complete_couple_world_quest', {
+    p_couple_id: coupleId,
+    p_zone_id: zoneId
+  });
+  if (error) throw error;
+  return data === true;
+}
+
+export async function syncCoupleWorldPosition(coupleId: string, userId: string, profileId: string, zoneId: WorldZoneId, x: number, y: number): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase.from('couple_world_players').upsert({
     couple_id: coupleId,
     user_id: userId,
     profile_id: profileId,
-    zone_id: 'signal-garden',
+    zone_id: zoneId,
     x,
     y,
     updated_at: new Date().toISOString()
@@ -249,24 +263,28 @@ export async function syncCoupleWorldPosition(coupleId: string, userId: string, 
 export function subscribeCoupleWorld(
   coupleId: string,
   userId: string,
-  onFragments: (fragments: string[]) => void,
+  zoneId: WorldZoneId,
+  onItems: (items: string[]) => void,
+  onQuestComplete: (complete: boolean) => void,
   onPartner: (position: SharedWorldPosition | null) => void
 ): () => void {
   if (!supabase) return () => undefined;
-  const channel = supabase.channel('couple-world-' + coupleId)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'couple_world_state', filter: 'couple_id=eq.' + coupleId }, (payload) => {
-      const row = payload.new as { collected_fragments?: string[] } | null;
-      onFragments(row?.collected_fragments ?? []);
+  const channel = supabase.channel('couple-world-' + coupleId + '-' + zoneId)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'couple_world_zone_state', filter: 'couple_id=eq.' + coupleId }, (payload) => {
+      const row = payload.new as { zone_id?: string; collected_items?: string[]; quest_complete?: boolean } | null;
+      if (row?.zone_id !== zoneId) return;
+      onItems(row.collected_items ?? []);
+      onQuestComplete(Boolean(row.quest_complete));
     })
     .on('postgres_changes', { event: '*', schema: 'public', table: 'couple_world_players', filter: 'couple_id=eq.' + coupleId }, (payload) => {
-      const row = payload.new as { user_id?: string; profile_id?: string; x?: number; y?: number; updated_at?: string } | null;
-      const old = payload.old as { user_id?: string } | null;
+      const row = payload.new as { user_id?: string; profile_id?: string; zone_id?: string; x?: number; y?: number; updated_at?: string } | null;
+      const old = payload.old as { user_id?: string; zone_id?: string } | null;
       if (payload.eventType === 'DELETE') {
-        if (old?.user_id && old.user_id !== userId) onPartner(null);
+        if (old?.user_id && old.user_id !== userId && old.zone_id === zoneId) onPartner(null);
         return;
       }
-      if (!row?.user_id || row.user_id === userId || !row.profile_id || !Number.isInteger(row.x) || !Number.isInteger(row.y)) return;
-      onPartner({ userId: row.user_id, profileId: row.profile_id, x: row.x!, y: row.y!, updatedAt: row.updated_at ?? new Date().toISOString() });
+      if (!row?.user_id || row.user_id === userId || row.zone_id !== zoneId || !row.profile_id || !Number.isInteger(row.x) || !Number.isInteger(row.y)) return;
+      onPartner({ userId: row.user_id, profileId: row.profile_id, zoneId, x: row.x!, y: row.y!, updatedAt: row.updated_at ?? new Date().toISOString() });
     })
     .subscribe();
   return () => { void supabase.removeChannel(channel); };
