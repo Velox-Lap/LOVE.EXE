@@ -23,7 +23,7 @@ const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'calculator', label: 'Calculator', icon: '∑', hint: 'A compact arithmetic workstation' },
   { id: 'network', label: 'Network Monitor', icon: '⌁', hint: 'Inspect synthetic network events' },
   { id: 'security', label: 'Security Center', icon: '⬡', hint: 'Review privacy and platform safeguards' },
-  { id: 'chat', label: 'Private Messages', icon: '✉', hint: 'Send text messages to your paired player' },
+  { id: 'chat', label: 'Private Messages', icon: '✉', hint: 'Send private text and voice messages to your paired player' },
   { id: 'achievements', label: 'Achievements', icon: '✧', hint: 'Milestones and collectible progress' },
   { id: 'questions', label: 'Question Bank', icon: '⌕', hint: 'Discover each other, one prompt at a time' },
   { id: 'games', label: 'Arcade Lab', icon: '⌘', hint: 'Small games and technology challenges' },
@@ -568,7 +568,7 @@ export default function App() {
 
   async function sendVoiceBlob(recording: Blob) {
     if (!activeProfile || !cloudUserId || pairStatus?.status !== 'active') return;
-    const mimeType = (recording.type.split(';')[0] || 'audio/webm').toLowerCase();
+    if (recording.size === 0) { showToast('No audio was recorded. Check microphone access and try again.'); return; }\n    const mimeType = (recording.type.split(';')[0] || 'audio/webm').toLowerCase();
     const blob = new Blob([recording], { type: mimeType });
     const asset: MediaAsset = {
       id: makeId(),
