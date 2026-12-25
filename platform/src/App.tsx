@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
-import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite, loadCoupleMessages, sendCoupleMessage, deleteCoupleMessage, subscribeCoupleMessages } from './lib/cloud';
+import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite, loadCoupleMessages, sendCoupleMessage, deleteCoupleMessage, subscribeCoupleMessages, loadCloudMedia, uploadCloudMedia, updateCloudMediaVisibility, deleteCloudMedia } from './lib/cloud';
 import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
@@ -176,6 +176,31 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    if (!cloudUserId) return () => { active = false; };
+    void loadCloudMedia().then((remoteAssets) => {
+      if (!active) return;
+      setAssets((current) => {
+        const byId = new Map(current.map((asset) => [asset.id, asset]));
+        for (const remote of remoteAssets) {
+          const existing = byId.get(remote.id);
+          byId.set(remote.id, existing ? {
+            ...remote,
+            ...existing,
+            ownerId: remote.ownerId,
+            coupleId: remote.coupleId,
+            bucketId: remote.bucketId,
+            objectPath: remote.objectPath,
+            visibility: remote.visibility
+          } : remote);
+        }
+        return [...byId.values()];
+      });
+    }).catch(() => { if (active) showToast('Cloud media could not be loaded. Local files remain available.'); });
+    return () => { active = false; };
+  }, [cloudUserId, pairStatus?.coupleId, pairStatus?.status]);
+
+  useEffect(() => {
+    let active = true;
     setWorldProgress(DEFAULT_WORLD);
     if (activeProfile) {
       void storage.getWorldProgress(activeProfile.id).then((saved) => {
@@ -202,6 +227,8 @@ export default function App() {
   const activeMemories = memories.filter((memory) => memory.profileId === activeProfile?.id);
   const sharedMemories = memories.filter((memory) => memory.visibility === 'shared' && memory.profileId !== activeProfile?.id && profiles.some((profile) => profile.id === memory.profileId && profile.ownerId && profile.ownerId !== cloudUserId));
   const activeAssets = assets.filter((asset) => asset.profileId === activeProfile?.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  const sharedAssets = assets.filter((asset) => asset.visibility === 'shared' && asset.ownerId && asset.ownerId !== cloudUserId).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  const galleryAssets = [...activeAssets, ...sharedAssets].sort((x, y) => y.createdAt.localeCompare(x.createdAt));
   const activeVirtualFiles = virtualFiles.filter((file) => file.profileId === activeProfile?.id).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
   const activeAnswers = answers.filter((answer) => answer.profileId === activeProfile?.id);
   const localProfiles = profiles.filter((profile) => !profile.ownerId || profile.ownerId === cloudUserId);
@@ -512,20 +539,76 @@ export default function App() {
         mimeType: file.type, size: file.size, createdAt: new Date().toISOString(), blob: file
       }));
       await Promise.all(created.map((asset) => storage.saveAsset(asset)));
-      setAssets((current) => [...created, ...current]);
-      showToast(accepted.length + ' media file(s) saved locally.');
+      let syncedCount = 0;
+      const prepared = await Promise.all(created.map(async (asset) => {
+        if (!cloudUserId || asset.size > 6 * 1024 * 1024) return asset;
+        try {
+          const cloudMetadata = await uploadCloudMedia(asset, cloudUserId);
+          syncedCount += 1;
+          return { ...asset, ...cloudMetadata };
+        } catch {
+          return asset;
+        }
+      }));
+      await Promise.all(prepared.map((asset) => storage.saveAsset(asset)));
+      setAssets((current) => [...prepared, ...current]);
+      const localOnly = prepared.length - syncedCount;
+      showToast(prepared.length + ' media file(s) saved. ' + syncedCount + ' synced privately; ' + localOnly + ' remain on this device.');
     } catch {
       showToast('Could not save media. Check available browser storage.');
     }
   }
 
+  async function syncExistingMedia(asset: MediaAsset) {
+    if (!cloudUserId) { showToast('Connect cloud sync before uploading media.'); return; }
+    if (asset.size > 6 * 1024 * 1024) { showToast('Cloud sync is limited to 6 MB per file. This file remains local.'); return; }
+    try {
+      const metadata = await uploadCloudMedia(asset, cloudUserId);
+      const updated = { ...asset, ...metadata };
+      await storage.saveAsset(updated);
+      setAssets((current) => current.map((item) => item.id === asset.id ? updated : item));
+      showToast('Media synced privately. You can choose to share it with your paired player.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not sync this media file.');
+    }
+  }
+
+  async function toggleMediaVisibility(asset: MediaAsset) {
+    if (!cloudUserId || asset.ownerId !== cloudUserId || !asset.objectPath) {
+      showToast('Sync this file to your cloud account before changing its visibility.');
+      return;
+    }
+    const visibility = asset.visibility === 'shared' ? 'private' : 'shared';
+    if (visibility === 'shared' && pairStatus?.status !== 'active') {
+      showToast('An active pair is required before sharing media.');
+      return;
+    }
+    try {
+      await updateCloudMediaVisibility(asset.id, visibility, visibility === 'shared' ? pairStatus?.coupleId ?? null : null);
+      const updated = { ...asset, visibility, coupleId: visibility === 'shared' ? pairStatus?.coupleId : undefined };
+      await storage.saveAsset(updated);
+      setAssets((current) => current.map((item) => item.id === asset.id ? updated : item));
+      showToast(visibility === 'shared' ? 'Media is now shared with your paired player.' : 'Media is private again.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not change media visibility.');
+    }
+  }
+
   async function deleteMedia(id: string) {
     try {
+      const asset = assets.find((item) => item.id === id);
+      if (asset?.ownerId && asset.ownerId !== cloudUserId) {
+        showToast('You can only delete media that you uploaded.');
+        return;
+      }
+      if (asset?.ownerId === cloudUserId && asset.bucketId && asset.objectPath) {
+        await deleteCloudMedia(asset.id, asset.bucketId, asset.objectPath);
+      }
       await storage.deleteAsset(id);
       setAssets((current) => current.filter((asset) => asset.id !== id));
-      showToast('Media removed from this device.');
-    } catch {
-      showToast('Could not remove this media file.');
+      showToast('Media removed.');
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not remove this media file.');
     }
   }
 
@@ -796,9 +879,14 @@ export default function App() {
         </section>}
 
         {activeApp === 'gallery' && <section className="gallery-page">
-          <div className="gallery-toolbar"><div><div className="eyebrow">LOCAL MEDIA VAULT / {activeAssets.length} ITEMS</div><h2>Moments in frames.</h2><p>Images and audio are stored in this browser's IndexedDB. They are not uploaded to the cloud or shared across devices.</p></div><label className="primary-button upload-media-button">＋ ADD MEDIA<input type="file" accept="image/*,audio/*" multiple onChange={addMedia} /></label></div>
-          <div className="gallery-grid">{activeAssets.length === 0 ? <div className="empty-state gallery-empty"><span>▣</span><strong>NO MEDIA ARCHIVED</strong><p>Add photos or audio recordings to begin your local gallery.</p></div> : activeAssets.map((asset) => <article className="gallery-card" key={asset.id}><div className="gallery-preview"><AssetPreview asset={asset} /></div><div className="gallery-card-meta"><strong title={asset.name}>{asset.name}</strong><span>{asset.mimeType.startsWith('image/') ? 'IMAGE' : 'AUDIO'} · {(asset.size / 1024 / 1024).toFixed(2)} MB</span><small>{new Date(asset.createdAt).toLocaleString()}</small><button onClick={() => void deleteMedia(asset.id)}>DELETE</button></div></article>)}</div>
-          <p className="privacy-note">Storage limit: 50 files per player, 15 MB per file. Browser storage may be cleared by device settings; export and cloud backup are not yet available for media.</p>
+          <div className="gallery-toolbar"><div><div className="eyebrow">MEDIA VAULT / {galleryAssets.length} VISIBLE ITEMS</div><h2>Moments in frames.</h2><p>New files are stored locally and, when connected, synced privately to your cloud account. Use SHARE WITH PARTNER to grant access to the other member of your active pair.</p></div><label className="primary-button upload-media-button">＋ ADD MEDIA<input type="file" accept="image/*,audio/*" multiple onChange={addMedia} /></label></div>
+          <div className="gallery-grid">{galleryAssets.length === 0 ? <div className="empty-state gallery-empty"><span>▣</span><strong>NO MEDIA ARCHIVED</strong><p>Add photos or audio recordings to begin your media library.</p></div> : galleryAssets.map((asset) => {
+            const mine = !asset.ownerId || asset.ownerId === cloudUserId;
+            const synced = Boolean(asset.objectPath && asset.ownerId === cloudUserId);
+            const pairedProfile = profiles.find((profile) => profile.ownerId === asset.ownerId);
+            return <article className="gallery-card" key={asset.id}><div className="gallery-preview"><AssetPreview asset={asset} /></div><div className="gallery-card-meta"><strong title={asset.name}>{asset.name}</strong><span>{asset.mimeType.startsWith('image/') ? 'IMAGE' : 'AUDIO'} · {(asset.size / 1024 / 1024).toFixed(2)} MB</span><small>{new Date(asset.createdAt).toLocaleString()}</small>{!mine && <small>SHARED BY {pairedProfile?.displayName ?? 'PAIRED PLAYER'}</small>}{mine && !synced && cloudUserId && asset.size <= 6 * 1024 * 1024 && <button onClick={() => void syncExistingMedia(asset)}>SYNC TO CLOUD</button>}{mine && synced && <button onClick={() => void toggleMediaVisibility(asset)}>{asset.visibility === 'shared' ? 'MAKE PRIVATE' : 'SHARE WITH PARTNER'}</button>}{mine && <button onClick={() => void deleteMedia(asset.id)}>DELETE</button>}</div></article>;
+          })}</div>
+          <p className="privacy-note">Limits: 50 files per player, 15 MB per file in local storage. Cloud upload uses standard uploads up to 6 MB per file. Larger files remain local. The cloud bucket is private; the paired account can download only files explicitly marked shared.</p>
         </section>}
 {activeApp === 'network' && <section className="network-page"><div className="gallery-toolbar"><div><div className="eyebrow">NETWORK MONITOR / SYNTHETIC TELEMETRY</div><h2>Traffic observatory.</h2><p>Illustrative application events only. This page does not inspect your device network, scan external hosts or capture real packets.</p></div><div className="achievement-counter"><strong>{syntheticNetworkEvents.length}</strong><span>SAMPLE EVENTS</span></div></div><div className="network-toolbar"><div className="panel-heading">EVENT STREAM <span>SIMULATED DATA</span></div><select value={networkFilter} onChange={(event) => setNetworkFilter(event.target.value as 'all' | 'info' | 'warning')}><option value="all">ALL EVENTS</option><option value="info">INFO</option><option value="warning">WARNINGS</option></select></div><div className="network-event-list">{visibleNetworkEvents.map((event) => <article className="network-event" key={event.id}><div className={'network-severity ' + event.severity}>{event.severity === 'warning' ? '!' : '·'}</div><div className="network-event-main"><div><strong>{event.source}</strong><span>→</span><strong>{event.destination}</strong></div><p>{event.event}</p><small>{event.id} · {event.status}</small></div><time>{event.time}</time></article>)}</div><p className="privacy-note">The events above are fixed training examples. They are not a live feed from Supabase or the local network.</p></section>}
         {activeApp === 'chat' && <section className="chat-page"><div className="gallery-toolbar"><div><div className="eyebrow">PRIVATE CHANNEL / TWO ACCOUNTS</div><h2>Between two signals.</h2><p>Text-only messages are visible to the two members of your active pair. Messages are stored in Supabase and protected by row-level security.</p></div><div className="achievement-counter"><strong>{coupleMessages.length}</strong><span>LOADED MESSAGES</span></div></div>{pairStatus?.status !== 'active' ? <div className="empty-state"><span>✉</span><strong>PAIRING REQUIRED</strong><p>Connect a second player in System Settings before opening a private message channel.</p><button className="secondary-button" onClick={() => setActiveApp('settings')}>OPEN PLAYER PAIRING</button></div> : <><div className="chat-thread">{coupleMessages.length === 0 ? <div className="empty-state"><span>⌁</span><strong>CHANNEL READY</strong><p>Send the first message to start this private conversation.</p></div> : coupleMessages.map((message) => <article key={message.id} className={'chat-message ' + (message.senderId === cloudUserId ? 'mine' : 'theirs')}><div className="chat-message-meta"><span>{message.senderId === cloudUserId ? 'YOU' : 'PAIRED PLAYER'}</span><time>{new Date(message.createdAt).toLocaleString()}</time></div><p>{message.content}</p>{message.senderId === cloudUserId && <button onClick={() => void removeMessage(message.id)}>DELETE</button>}</article>)}</div><form className="chat-composer" onSubmit={sendMessage}><textarea value={messageDraft} onChange={(event) => setMessageDraft(event.target.value.slice(0,2000))} rows={3} maxLength={2000} placeholder="Write a private message…" /><div><small>{messageDraft.length}/2000 · TEXT ONLY</small><button className="primary-button" type="submit" disabled={messageBusy || !messageDraft.trim()}>{messageBusy ? 'SENDING…' : 'SEND MESSAGE ↗'}</button></div></form></>}</section>}
