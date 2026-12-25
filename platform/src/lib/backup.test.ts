@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildBackup, parseBackup } from './backup';
+import { buildBackup, buildEncryptedBackup, parseBackup } from './backup';
 import type { BackupData } from './backup';
 
 const sample: BackupData = {
@@ -26,6 +26,32 @@ describe('LOVE.EXE local backup format', () => {
     expect(restored.activeProfileId).toBe('p1');
     expect(await restored.assets[0].blob.text()).toBe('test');
     expect(restored.assets[0].mimeType).toBe('image/png');
+  });
+
+  it('encrypts backup contents and restores them with the correct passphrase', async () => {
+    const passphrase = 'A-long-private-backup-key-2026';
+    const encrypted = await buildEncryptedBackup(sample, passphrase);
+    expect(encrypted).not.toContain('Ocean');
+    expect(encrypted).not.toContain('A moment');
+    const envelope = JSON.parse(encrypted) as { version: number; encryption: { cipher: string; kdf: string } };
+    expect(envelope.version).toBe(2);
+    expect(envelope.encryption.cipher).toBe('AES-256-GCM');
+    expect(envelope.encryption.kdf).toBe('PBKDF2-SHA-256');
+    const restored = await parseBackup(encrypted, passphrase);
+    expect(restored.profiles).toEqual(sample.profiles);
+    expect(restored.memories).toEqual(sample.memories);
+    expect(await restored.assets[0].blob.text()).toBe('test');
+  });
+
+  it('rejects an incorrect encrypted-backup passphrase', async () => {
+    const encrypted = await buildEncryptedBackup(sample, 'A-long-private-backup-key-2026');
+    await expect(parseBackup(encrypted, 'A-different-backup-key-2026')).rejects.toThrow(/could not be decrypted/);
+  });
+
+  it('requires a sufficiently long passphrase for encrypted backups', async () => {
+    await expect(buildEncryptedBackup(sample, 'short')).rejects.toThrow(/12 and 256 characters/);
+    const encrypted = await buildEncryptedBackup(sample, 'A-long-private-backup-key-2026');
+    await expect(parseBackup(encrypted)).rejects.toThrow(/12–256 character passphrase/);
   });
 
   it('does not export paired-player-owned profiles', async () => {
