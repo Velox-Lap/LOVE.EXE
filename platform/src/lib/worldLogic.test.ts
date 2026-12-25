@@ -33,11 +33,11 @@ describe('Pixel World movement', () => {
     expect(revisit.progress.collected).toEqual(['a']);
   });
 
-  it('marks the quest complete after all fragments are collected', () => {
+  it('keeps the quest active after collecting every fragment until the beacon is restored', () => {
     const one: WorldProgress = { x: 2, y: 1, collected: ['a'], questComplete: false };
     const result = stepWorld(one, 1, 1, map);
     expect(result.progress.collected).toEqual(['a', 'b']);
-    expect(result.progress.questComplete).toBe(true);
+    expect(result.progress.questComplete).toBe(false);
   });
 });
 
