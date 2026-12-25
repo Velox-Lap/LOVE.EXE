@@ -24,7 +24,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 
 - Accountless guest onboarding with up to two local profiles per browser identity.
 - IndexedDB persistence for profiles, written memories, question answers and local media.
-- Versioned JSON backup and restore for local profiles, memories, answers, media, virtual files, achievements and world progress; new exports use AES-256-GCM with PBKDF2-SHA-256 (310,000 iterations), imports are validated and reviewed, merged transactionally and never delete existing records. Legacy v1 imports remain supported.
+- Versioned JSON backup and restore for local profiles, memories, answers, media, virtual files, achievements, private events/reminders and world progress/checkpoints; new exports use AES-256-GCM with PBKDF2-SHA-256 (310,000 iterations), imports are validated and reviewed, merged transactionally and never delete existing records. Legacy v1 imports remain supported.
 - Supabase anonymous authentication and cloud sync when configured and enabled.
 - 200 categorized prompts across ten categories.
 - Free-text, single-choice, multi-choice, visual image-choice, scale and ranking answer controls.
@@ -44,6 +44,7 @@ The production build runs the Vitest suite, TypeScript project checks, and Vite 
 - Private Events & Reminders calendar for birthdays, anniversaries, milestones and custom dates; yearly/one-time recurrence, date countdowns and opt-in in-app reminders while the app is open. Events are included in encrypted local backups and are not cloud-shared.
 - Playable Signal Sequence and six-pair Memory Match logic challenges, plus a synthetic cybersecurity log-analysis challenge.
 - Persistent top-down Pixel World with keyboard and touch controls, three shared collectible fragments, NPC interaction, per-player local saves and checkpoint/return controls that preserve progress, realtime paired-player positions and server-validated co-op quest state.
+- Checkpoints are profile-scoped local saves; restoring a checkpoint changes position only and preserves collected fragments and quest completion. Optional checkpoint metadata remains backward-compatible with older world saves and is validated on encrypted-backup import.
 - Checkpoints are profile-scoped local saves; restoring a checkpoint changes position only and preserves collected fragments and quest completion. Optional checkpoint metadata remains backward-compatible with older world saves and is validated on encrypted-backup import.
 - App-scoped terminal interface; no OS shell, device filesystem access or real third-party network scanning.
 - Responsive dark sci-fi interface.
