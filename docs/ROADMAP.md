@@ -36,7 +36,8 @@
 - [ ] Main and optional endings.
 
 ## Phase 4 — Mini-games and labs
-- [ ] Puzzle and memory games.
+- [x] Memory Match game with six pairs and tested move evaluation.
+- [ ] Additional puzzle variants and difficulty levels.
 - [ ] Time trial.
 - [ ] Constrained coding challenge runtime.
 - [ ] Synthetic cybersecurity lab.
