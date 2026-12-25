@@ -10,7 +10,7 @@ const sample: BackupData = {
   virtualFiles: [{ id: 'f1', profileId: 'p1', name: 'note.txt', content: 'hello', updatedAt: '2026-12-25T00:00:00.000Z' }],
   achievements: [{ id: 'p1:first-memory', profileId: 'p1', achievementId: 'first-memory', unlockedAt: '2026-12-25T00:00:00.000Z' }],
   events: [{ id: 'e1', profileId: 'p1', title: 'Anniversary', kind: 'anniversary', date: '2027-07-31', recurrence: 'yearly', reminderEnabled: true, createdAt: '2026-12-25T00:00:00.000Z', updatedAt: '2026-12-25T00:00:00.000Z' }],
-  worldProgress: [{ profileId: 'p1', progress: { x: 3, y: 2, collected: ['memory-shard'], questComplete: false } }],
+  worldProgress: [{ profileId: 'p1', progress: { x: 3, y: 2, collected: ['memory-shard'], questComplete: false, checkpoint: { x: 2, y: 5 } } }],
   activeProfileId: 'p1'
 };
 
@@ -59,6 +59,14 @@ describe('LOVE.EXE local backup format', () => {
     const altered = JSON.parse(json) as { data: { events: Array<{ date: string }> } };
     altered.data.events[0].date = '2027-02-29';
     await expect(parseBackup(JSON.stringify(altered))).rejects.toThrow(/invalid event record/);
+  });
+
+
+  it('rejects world checkpoints outside the playable map', async () => {
+    const json = await buildBackup(sample);
+    const altered = JSON.parse(json) as { data: { worldProgress: Array<{ progress: { checkpoint?: { x: number; y: number } } }> } };
+    altered.data.worldProgress[0].progress.checkpoint = { x: 99, y: 99 };
+    await expect(parseBackup(JSON.stringify(altered))).rejects.toThrow(/invalid world checkpoint/);
   });
 
   it('rejects an incorrect encrypted-backup passphrase', async () => {
