@@ -2,18 +2,20 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { storage } from './lib/storage';
 import { cloudEnabled, connectCloud, loadCloudData, removeCloudMemory, syncAnswer, syncMemory, syncProfile, createCoupleInvite, joinCoupleInvite, loadCoupleStatus, rotateCoupleInvite, loadCoupleMessages, sendCoupleMessage, deleteCoupleMessage, subscribeCoupleMessages, loadCloudMedia, uploadCloudMedia, updateCloudMediaVisibility, deleteCloudMedia, leaveCouple, loadCoupleWorld, collectCoupleWorldFragment, syncCoupleWorldPosition, subscribeCoupleWorld } from './lib/cloud';
-import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
+import type { AchievementRecord, AppId, CoupleMessage, MediaAsset, MemoryRecord, PersonalEvent, PlayerProfile, QuestionAnswer, VirtualFile, WorldProgress } from './types';
 import { QUESTION_BANK, QUESTION_CATEGORIES } from './data/questions';
 import { isAuthBurstSignal, matchesSequence } from './lib/gameLogic';
 import { stepWorld } from './lib/worldLogic';
 import { buildEncryptedBackup, parseBackup } from './lib/backup';
 import { createVoiceMessageMarker, parseVoiceMessageMarker } from './lib/voice';
 import { mergeWorldFragments } from './lib/worldSync';
+import { dateKey, getNextOccurrence, isValidDateOnly, sortEventsByNextOccurrence } from './lib/events';
 import type { SharedWorldPosition } from './lib/worldSync';
 import type { BackupData } from './lib/backup';
 
 const APP_ITEMS: { id: AppId; label: string; icon: string; hint: string }[] = [
   { id: 'overview', label: 'System Overview', icon: '◈', hint: 'Your digital world at a glance' },
+  { id: 'events', label: 'Events & Reminders', icon: '◷', hint: 'Private dates and opt-in in-app reminders' },
   { id: 'memories', label: 'Memory Archive', icon: '▧', hint: 'Private notes and shared moments' },
   { id: 'gallery', label: 'Media Gallery', icon: '▣', hint: 'Private cloud media with opt-in sharing' },
   { id: 'music', label: 'Music Player', icon: '♫', hint: 'Play audio files from your local gallery' },
@@ -80,6 +82,12 @@ export default function App() {
   const [assets, setAssets] = useState<MediaAsset[]>([]);
   const [virtualFiles, setVirtualFiles] = useState<VirtualFile[]>([]);
   const [achievementRecords, setAchievementRecords] = useState<AchievementRecord[]>([]);
+  const [events, setEvents] = useState<PersonalEvent[]>([]);
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDate, setEventDate] = useState(() => dateKey(new Date()));
+  const [eventKind, setEventKind] = useState<PersonalEvent['kind']>('custom');
+  const [eventRecurrence, setEventRecurrence] = useState<PersonalEvent['recurrence']>('yearly');
+  const [eventReminderEnabled, setEventReminderEnabled] = useState(true);
   const [selectedFileId, setSelectedFileId] = useState<string | null>(null);
   const [fileNameDraft, setFileNameDraft] = useState('untitled.txt');
   const [fileContentDraft, setFileContentDraft] = useState('');
@@ -153,8 +161,8 @@ export default function App() {
     let mounted = true;
     async function initialize() {
       try {
-        const [localProfiles, localMemories, localAnswers, activeId, localAssets, localVirtualFiles, localAchievements] = await Promise.all([
-          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile(), storage.listAssets(), storage.listVirtualFiles(), storage.listAchievements()
+        const [localProfiles, localMemories, localAnswers, activeId, localAssets, localVirtualFiles, localAchievements, localEvents] = await Promise.all([
+          storage.listProfiles(), storage.listMemories(), storage.listAnswers(), storage.getActiveProfile(), storage.listAssets(), storage.listVirtualFiles(), storage.listAchievements(), storage.listEvents()
         ]);
         let mergedProfiles = localProfiles;
         let mergedMemories = localMemories;
@@ -191,6 +199,7 @@ export default function App() {
         setAssets(localAssets);
         setVirtualFiles(localVirtualFiles);
         setAchievementRecords(localAchievements);
+        setEvents(localEvents);
         setActiveProfile(mergedProfiles.find((profile) => profile.id === activeId && !profile.ownerId) ?? mergedProfiles.find((profile) => !profile.ownerId) ?? null);
       } catch {
         if (mounted) setToast('Local database is unavailable. Use a modern browser with site storage enabled.');
@@ -314,6 +323,8 @@ export default function App() {
   const activeMemories = memories.filter((memory) => memory.profileId === activeProfile?.id);
   const sharedMemories = memories.filter((memory) => pairStatus?.status === 'active' && memory.visibility === 'shared' && memory.profileId !== activeProfile?.id && profiles.some((profile) => profile.id === memory.profileId && profile.ownerId && profile.ownerId !== cloudUserId));
   const activeAssets = assets.filter((asset) => asset.profileId === activeProfile?.id).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
+  const activeEvents = events.filter((event) => event.profileId === activeProfile?.id);
+  const scheduledEvents = sortEventsByNextOccurrence(activeEvents);
   const sharedAssets = assets.filter((asset) => pairStatus?.status === 'active' && asset.visibility === 'shared' && asset.coupleId === pairStatus.coupleId && asset.ownerId && asset.ownerId !== cloudUserId).sort((x, y) => y.createdAt.localeCompare(x.createdAt));
   const galleryAssets = [...activeAssets, ...sharedAssets].sort((x, y) => y.createdAt.localeCompare(x.createdAt));
   const activeVirtualFiles = virtualFiles.filter((file) => file.profileId === activeProfile?.id).sort((x, y) => y.updatedAt.localeCompare(x.updatedAt));
@@ -351,6 +362,20 @@ export default function App() {
     { id: 'paired', title: 'Two Signals', detail: 'Connect a second player account.', eligible: pairStatus?.status === 'active' }
   ], [profiles, cloudUserId, activeMemories.length, activeAnswers.length, activeAssets.length, pairStatus?.status]);
   const earnedAchievementIds = useMemo(() => new Set(achievementRecords.filter((record) => record.profileId === activeProfile?.id).map((record) => record.achievementId)), [achievementRecords, activeProfile?.id]);
+
+  useEffect(() => {
+    if (!activeProfile || activeEvents.length === 0) return;
+    const today = dateKey(new Date());
+    const due = activeEvents.filter((event) => event.reminderEnabled && event.lastReminderDate !== today && getNextOccurrence(event)?.daysUntil === 0);
+    if (due.length === 0) return;
+    const updatedAt = new Date().toISOString();
+    const dueIds = new Set(due.map((event) => event.id));
+    const updated = activeEvents.map((event) => dueIds.has(event.id) ? { ...event, lastReminderDate: today, updatedAt } : event);
+    setEvents((current) => [...current.filter((event) => event.profileId !== activeProfile.id), ...updated]);
+    void Promise.all(updated.filter((event) => dueIds.has(event.id)).map((event) => storage.saveEvent(event)))
+      .catch(() => setToast('A due reminder was shown, but its reminder state could not be saved.'));
+    setToast(due.length === 1 ? 'Reminder: ' + due[0].title + ' is today.' : 'Reminders: ' + due.length + ' saved events are today.');
+  }, [activeProfile?.id, events]);
   const unlockedAchievements = useMemo(() => achievementCandidates.map(({ eligible, ...item }) => ({ ...item, unlocked: eligible || earnedAchievementIds.has(item.id) })), [achievementCandidates, earnedAchievementIds]);
 
   useEffect(() => {
@@ -860,8 +885,8 @@ export default function App() {
     try {
       const localProfiles = profiles.filter((profile) => !profile.ownerId || profile.ownerId === cloudUserId);
       if (localProfiles.length === 0) throw new Error('Create a local player profile before exporting a backup.');
-      const [localMemories, localAnswers, localAssets, localFiles, localAchievements, activeId] = await Promise.all([
-        storage.listMemories(), storage.listAnswers(), storage.listAssets(), storage.listVirtualFiles(), storage.listAchievements(), storage.getActiveProfile()
+      const [localMemories, localAnswers, localAssets, localFiles, localAchievements, localEvents, activeId] = await Promise.all([
+        storage.listMemories(), storage.listAnswers(), storage.listAssets(), storage.listVirtualFiles(), storage.listAchievements(), storage.listEvents(), storage.getActiveProfile()
       ]);
       const progressEntries = await Promise.all(localProfiles.map(async (profile) => {
         const progress = await storage.getWorldProgress(profile.id);
@@ -874,6 +899,7 @@ export default function App() {
         assets: localAssets,
         virtualFiles: localFiles,
         achievements: localAchievements,
+        events: localEvents,
         worldProgress: progressEntries.filter((entry): entry is { profileId: string; progress: WorldProgress } => entry !== null),
         activeProfileId: activeId
       }, backupPassphrase);
@@ -922,6 +948,15 @@ export default function App() {
     setBackupBusy(true);
     try {
       const data = backupCandidate.data;
+      const existingEvents = await storage.listEvents();
+      const incomingEventIds = new Set(data.events.map((event) => event.id));
+      const mergedEvents = [...existingEvents.filter((event) => !incomingEventIds.has(event.id)), ...data.events];
+      const eventCounts = new Map<string, number>();
+      for (const event of mergedEvents) {
+        const count = (eventCounts.get(event.profileId) ?? 0) + 1;
+        eventCounts.set(event.profileId, count);
+        if (count > 100) throw new Error('Restore would exceed the 100-event limit for a player.');
+      }
       const incomingIds = new Set(data.profiles.map((profile) => profile.id));
       const currentLocalProfiles = profiles.filter((profile) => !profile.ownerId || profile.ownerId === cloudUserId);
       const mergedProfiles = [...new Map([...currentLocalProfiles, ...data.profiles].map((profile) => [profile.id, profile])).values()];
@@ -960,6 +995,7 @@ export default function App() {
       setAssets(restoredAssets);
       setVirtualFiles(restoredFiles);
       setAchievementRecords(restoredAchievements);
+      setEvents(mergedEvents);
       const selected = mergedProfiles.find((profile) => profile.id === data.activeProfileId) ?? mergedProfiles[0];
       if (selected) {
         await storage.setActiveProfile(selected.id);
@@ -1018,6 +1054,45 @@ export default function App() {
       catch { showToast('Answer saved locally. Cloud sync is temporarily unavailable.'); return; }
     }
     showToast('Answer saved for ' + activeProfile.displayName + '.');
+  }
+
+  async function saveEvent(event: FormEvent) {
+    event.preventDefault();
+    if (!activeProfile) return;
+    const title = eventTitle.trim().slice(0, 80);
+    if (!title || !isValidDateOnly(eventDate)) {
+      showToast('Enter an event title and a valid calendar date.');
+      return;
+    }
+    if (activeEvents.length >= 100) {
+      showToast('Each player can store up to 100 events.');
+      return;
+    }
+    const now = new Date().toISOString();
+    const record: PersonalEvent = { id: makeId(), profileId: activeProfile.id, title, kind: eventKind, date: eventDate, recurrence: eventRecurrence, reminderEnabled: eventReminderEnabled, createdAt: now, updatedAt: now };
+    try {
+      await storage.saveEvent(record);
+      setEvents((current) => [record, ...current]);
+      setEventTitle('');
+      setEventDate(dateKey(new Date()));
+      showToast('Event saved privately on this device.');
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Could not save this event.'); }
+  }
+
+  async function toggleEventReminder(event: PersonalEvent) {
+    const updated = { ...event, reminderEnabled: !event.reminderEnabled, updatedAt: new Date().toISOString() };
+    try {
+      await storage.saveEvent(updated);
+      setEvents((current) => current.map((item) => item.id === event.id ? updated : item));
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Could not update this reminder.'); }
+  }
+
+  async function removeEvent(id: string) {
+    try {
+      await storage.deleteEvent(id);
+      setEvents((current) => current.filter((event) => event.id !== id));
+      showToast('Event removed from this device.');
+    } catch (error) { showToast(error instanceof Error ? error.message : 'Could not remove this event.'); }
   }
 
   async function removeMemory(id: string) {
@@ -1115,6 +1190,12 @@ export default function App() {
           <article className="stat-panel"><div className="panel-heading">LOCAL SYSTEM STATUS <span>LIVE</span></div><div className="stat-row"><span>PLAYER PROFILES</span><strong>{profiles.length} / 2</strong></div><div className="stat-row"><span>MEMORY RECORDS</span><strong>{activeMemories.length}</strong></div><div className="stat-row"><span>CLOUD SYNC</span><strong className={cloudStatus === 'connected' ? '' : 'warning'}>{cloudStatus.toUpperCase()}</strong></div><div className="stat-row"><span>IDENTITY MODE</span><strong>GUEST</strong></div></article>
           <article className="question-panel"><div className="panel-heading">DAILY TRANSMISSION <span>Q / {new Date().getDate()}</span></div><p>{dailyQuestion}</p><button onClick={() => setActiveApp('questions')}>OPEN QUESTION BANK ↗</button></article>
           <article className="quick-panel"><div className="panel-heading">QUICK ACCESS</div><div className="quick-actions"><button onClick={() => setActiveApp('memories')}>＋ NEW MEMORY</button><button onClick={() => setActiveApp('games')}>⌘ OPEN ARCADE</button><button onClick={() => setActiveApp('terminal')}> &gt;_ TERMINAL</button></div></article>
+        </section>}
+
+        {activeApp === 'events' && <section className="events-page">
+          <div className="gallery-toolbar"><div><div className="eyebrow">PERSONAL CALENDAR / {activeEvents.length} SAVED DATES</div><h2>Dates worth remembering.</h2><p>Create birthdays, anniversaries and personal milestones. Reminders are private and appear inside LOVE.EXE when this app is open on the due date.</p></div><div className="achievement-counter"><strong>{scheduledEvents.filter((item) => item.next?.daysUntil === 0).length}</strong><span>UPCOMING TODAY</span></div></div>
+          <form className="editor-panel event-editor" onSubmit={saveEvent}><div className="panel-heading">NEW EVENT <span>LOCAL & PRIVATE</span></div><label htmlFor="event-title">EVENT TITLE</label><input id="event-title" value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} maxLength={80} placeholder="A date to remember" required /><div className="event-form-grid"><label htmlFor="event-kind">EVENT TYPE<select id="event-kind" value={eventKind} onChange={(event) => setEventKind(event.target.value as PersonalEvent['kind'])}><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="milestone">Milestone</option><option value="custom">Custom</option></select></label><label htmlFor="event-date">DATE<input id="event-date" type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} required /></label><label htmlFor="event-recurrence">REPEAT<select id="event-recurrence" value={eventRecurrence} onChange={(event) => setEventRecurrence(event.target.value as PersonalEvent['recurrence'])}><option value="yearly">Every year</option><option value="once">One time only</option></select></label></div><label className="event-reminder-toggle"><input type="checkbox" checked={eventReminderEnabled} onChange={(event) => setEventReminderEnabled(event.target.checked)} /> Enable in-app reminder on the event date</label><button className="primary-button" type="submit">SAVE EVENT ↗</button><p className="privacy-note">Events are stored only in this browser and are included in encrypted backups. They are not synced to the paired account. In-app reminders do not run while LOVE.EXE is closed.</p></form>
+          <div className="events-list"><div className="panel-heading">EVENT SCHEDULE <span>{activeEvents.length} RECORDS</span></div>{scheduledEvents.length === 0 ? <div className="empty-state"><span>◷</span><strong>NO EVENTS SAVED</strong><p>Add an important date to begin your personal calendar.</p></div> : scheduledEvents.map(({ event, next }) => <article className="event-card" key={event.id}><div className="event-card-main"><div className="event-card-meta"><span>{event.kind.toUpperCase()}</span><span>{event.recurrence === 'yearly' ? 'REPEATS YEARLY' : 'ONE TIME'}</span></div><h3>{event.title}</h3><p>{new Date(event.date + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</p></div><div className="event-countdown">{next ? <><strong>{next.daysUntil === 0 ? 'TODAY' : next.daysUntil + ' DAYS'}</strong><span>NEXT: {next.date}</span></> : <><strong>COMPLETED</strong><span>PAST ONE-TIME DATE</span></>}</div><div className="event-card-actions"><button className="secondary-button" onClick={() => void toggleEventReminder(event)}>{event.reminderEnabled ? 'REMINDER ON' : 'REMINDER OFF'}</button><button className="danger-button" onClick={() => void removeEvent(event.id)}>DELETE</button></div></article>)}</div>
         </section>}
 
         {activeApp === 'memories' && <section className="memory-layout">
