@@ -24,7 +24,7 @@ export type WorldProgress = { x: number; y: number; collected: string[]; questCo
 
 export type VirtualFile = { id: string; profileId: string; name: string; content: string; updatedAt: string };
 
-export type MediaAsset = { id: string; profileId: string; name: string; mimeType: string; size: number; createdAt: string; blob: Blob };
+export type MediaAsset = { id: string; profileId: string; name: string; mimeType: string; size: number; createdAt: string; blob: Blob; ownerId?: string; coupleId?: string; bucketId?: string; objectPath?: string; visibility?: 'private' | 'shared' };
 
 export type AppId = 'overview' | 'memories' | 'gallery' | 'timeline' | 'files' | 'code' | 'world' | 'database' | 'system' | 'calculator' | 'network' | 'security' | 'music' | 'chat' | 'achievements' | 'questions' | 'games' | 'terminal' | 'settings';
 export type QuestionAnswer = {
