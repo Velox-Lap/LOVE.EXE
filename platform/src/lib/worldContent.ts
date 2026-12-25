@@ -130,7 +130,7 @@ export const WORLD_ZONES: readonly WorldZoneDefinition[] = [
       id: 'atlas',
       name: 'ATLAS',
       x: 2,
-      y: 5,
+      y: 4,
       introduction: 'Welcome to the last record. Every recovered signal has led here. The archive will open only when its records are complete.',
       choices: [
         { id: 'archive-map', label: 'Ask about the archive map', response: 'The Archive Key is near the entrance, the Aurora Core is in the east wing, and the Cipher Seal lies south-east. The Star Map is kept in the western reading room.' },
