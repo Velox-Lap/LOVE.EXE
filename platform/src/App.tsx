@@ -593,6 +593,7 @@ export default function App() {
   }
 
   function interactWorld() {
+    if (!activeProfile) return;
     if (Math.abs(worldProgress.x - 2) + Math.abs(worldProgress.y - 5) <= 1) {
       setWorldMessage('NOVA // Welcome, explorer. The world is quiet, but its memories are scattered. Recover the three fragments together.');
       return;
@@ -610,7 +611,7 @@ export default function App() {
           { x: 6, y: 3 }
         );
         setWorldProgress(completed);
-        void storage.saveWorldProgress(activeProfile?.id ?? '', completed)
+        void storage.saveWorldProgress(activeProfile.id, completed)
           .catch(() => setWorldMessage('Quest completed in this session, but the local save failed. Export a backup before leaving.'));
         setWorldMessage('BEACON // Signal Garden restored. Quest complete — all three fragments have been returned.');
         return;
