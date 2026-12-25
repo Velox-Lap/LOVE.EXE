@@ -87,6 +87,7 @@ export default function App() {
   const [achievementRecords, setAchievementRecords] = useState<AchievementRecord[]>([]);
   const [events, setEvents] = useState<PersonalEvent[]>([]);
   const [eventTitle, setEventTitle] = useState('');
+  const [eventEditingId, setEventEditingId] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState(() => dateKey(new Date()));
   const [todayKey, setTodayKey] = useState(() => dateKey(new Date()));
   const [eventKind, setEventKind] = useState<PersonalEvent['kind']>('custom');
@@ -1160,19 +1161,52 @@ export default function App() {
       showToast('Enter an event title and a valid calendar date.');
       return;
     }
-    if (activeEvents.length >= 100) {
+    const existing = eventEditingId ? activeEvents.find((item) => item.id === eventEditingId) : undefined;
+    if (eventEditingId && !existing) {
+      showToast('The event being edited is no longer available.');
+      setEventEditingId(null);
+      return;
+    }
+    if (!existing && activeEvents.length >= 100) {
       showToast('Each player can store up to 100 events.');
       return;
     }
     const now = new Date().toISOString();
-    const record: PersonalEvent = { id: makeId(), profileId: activeProfile.id, title, kind: eventKind, date: eventDate, recurrence: eventRecurrence, reminderEnabled: eventReminderEnabled, createdAt: now, updatedAt: now };
+    const record: PersonalEvent = existing
+      ? { ...existing, title, kind: eventKind, date: eventDate, recurrence: eventRecurrence, reminderEnabled: eventReminderEnabled, updatedAt: now }
+      : { id: makeId(), profileId: activeProfile.id, title, kind: eventKind, date: eventDate, recurrence: eventRecurrence, reminderEnabled: eventReminderEnabled, createdAt: now, updatedAt: now };
     try {
       await storage.saveEvent(record);
-      setEvents((current) => [record, ...current]);
+      setEvents((current) => existing
+        ? current.map((item) => item.id === record.id ? record : item)
+        : [record, ...current]);
+      setEventEditingId(null);
       setEventTitle('');
       setEventDate(dateKey(new Date()));
-      showToast('Event saved privately on this device.');
+      setEventKind('custom');
+      setEventRecurrence('yearly');
+      setEventReminderEnabled(true);
+      showToast(existing ? 'Event updated privately on this device.' : 'Event saved privately on this device.');
     } catch (error) { showToast(error instanceof Error ? error.message : 'Could not save this event.'); }
+  }
+
+  function editEvent(event: PersonalEvent) {
+    setEventEditingId(event.id);
+    setEventTitle(event.title);
+    setEventDate(event.date);
+    setEventKind(event.kind);
+    setEventRecurrence(event.recurrence);
+    setEventReminderEnabled(event.reminderEnabled);
+    document.getElementById('event-title')?.focus();
+  }
+
+  function cancelEventEdit() {
+    setEventEditingId(null);
+    setEventTitle('');
+    setEventDate(dateKey(new Date()));
+    setEventKind('custom');
+    setEventRecurrence('yearly');
+    setEventReminderEnabled(true);
   }
 
   async function toggleEventReminder(event: PersonalEvent) {
@@ -1187,6 +1221,7 @@ export default function App() {
     try {
       await storage.deleteEvent(id);
       setEvents((current) => current.filter((event) => event.id !== id));
+      if (eventEditingId === id) cancelEventEdit();
       showToast('Event removed from this device.');
     } catch (error) { showToast(error instanceof Error ? error.message : 'Could not remove this event.'); }
   }
@@ -1290,8 +1325,8 @@ export default function App() {
 
         {activeApp === 'events' && <section className="events-page">
           <div className="gallery-toolbar"><div><div className="eyebrow">PERSONAL CALENDAR / {activeEvents.length} SAVED DATES</div><h2>Dates worth remembering.</h2><p>Create birthdays, anniversaries and personal milestones. Reminders are private and appear inside LOVE.EXE when this app is open on the due date.</p></div><div className="achievement-counter"><strong>{scheduledEvents.filter((item) => item.next?.daysUntil === 0).length}</strong><span>UPCOMING TODAY</span></div></div>
-          <form className="editor-panel event-editor" onSubmit={saveEvent}><div className="panel-heading">NEW EVENT <span>LOCAL & PRIVATE</span></div><label htmlFor="event-title">EVENT TITLE</label><input id="event-title" value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} maxLength={80} placeholder="A date to remember" required /><div className="event-form-grid"><label htmlFor="event-kind">EVENT TYPE<select id="event-kind" value={eventKind} onChange={(event) => setEventKind(event.target.value as PersonalEvent['kind'])}><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="milestone">Milestone</option><option value="custom">Custom</option></select></label><label htmlFor="event-date">DATE<input id="event-date" type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} required /></label><label htmlFor="event-recurrence">REPEAT<select id="event-recurrence" value={eventRecurrence} onChange={(event) => setEventRecurrence(event.target.value as PersonalEvent['recurrence'])}><option value="yearly">Every year</option><option value="once">One time only</option></select></label></div><label className="event-reminder-toggle"><input type="checkbox" checked={eventReminderEnabled} onChange={(event) => setEventReminderEnabled(event.target.checked)} /> Enable in-app reminder on the event date</label><button className="primary-button" type="submit">SAVE EVENT ↗</button><p className="privacy-note">Events are stored only in this browser and are included in encrypted backups. They are not synced to the paired account. In-app reminders do not run while LOVE.EXE is closed.</p></form>
-          <div className="events-list"><div className="panel-heading">EVENT SCHEDULE <span>{activeEvents.length} RECORDS</span></div>{scheduledEvents.length === 0 ? <div className="empty-state"><span>◷</span><strong>NO EVENTS SAVED</strong><p>Add an important date to begin your personal calendar.</p></div> : scheduledEvents.map(({ event, next }) => <article className="event-card" key={event.id}><div className="event-card-main"><div className="event-card-meta"><span>{event.kind.toUpperCase()}</span><span>{event.recurrence === 'yearly' ? 'REPEATS YEARLY' : 'ONE TIME'}</span></div><h3>{event.title}</h3><p>{new Date(event.date + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</p></div><div className="event-countdown">{next ? <><strong>{next.daysUntil === 0 ? 'TODAY' : next.daysUntil + ' DAYS'}</strong><span>NEXT: {next.date}</span></> : <><strong>COMPLETED</strong><span>PAST ONE-TIME DATE</span></>}</div><div className="event-card-actions"><button className="secondary-button" onClick={() => void toggleEventReminder(event)}>{event.reminderEnabled ? 'REMINDER ON' : 'REMINDER OFF'}</button><button className="danger-button" onClick={() => void removeEvent(event.id)}>DELETE</button></div></article>)}</div>
+          <form className="editor-panel event-editor" onSubmit={saveEvent}><div className="panel-heading">{eventEditingId ? 'EDIT EVENT' : 'NEW EVENT'} <span>LOCAL & PRIVATE</span></div><label htmlFor="event-title">EVENT TITLE</label><input id="event-title" value={eventTitle} onChange={(event) => setEventTitle(event.target.value)} maxLength={80} placeholder="A date to remember" required /><div className="event-form-grid"><label htmlFor="event-kind">EVENT TYPE<select id="event-kind" value={eventKind} onChange={(event) => setEventKind(event.target.value as PersonalEvent['kind'])}><option value="birthday">Birthday</option><option value="anniversary">Anniversary</option><option value="milestone">Milestone</option><option value="custom">Custom</option></select></label><label htmlFor="event-date">DATE<input id="event-date" type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} required /></label><label htmlFor="event-recurrence">REPEAT<select id="event-recurrence" value={eventRecurrence} onChange={(event) => setEventRecurrence(event.target.value as PersonalEvent['recurrence'])}><option value="yearly">Every year</option><option value="once">One time only</option></select></label></div><label className="event-reminder-toggle"><input type="checkbox" checked={eventReminderEnabled} onChange={(event) => setEventReminderEnabled(event.target.checked)} /> Enable in-app reminder on the event date</label><div className="event-form-actions"><button className="primary-button" type="submit">{eventEditingId ? 'UPDATE EVENT ↗' : 'SAVE EVENT ↗'}</button>{eventEditingId && <button className="secondary-button" type="button" onClick={cancelEventEdit}>CANCEL EDIT</button>}</div><p className="privacy-note">Events are stored only in this browser and are included in encrypted backups. They are not synced to the paired account. In-app reminders do not run while LOVE.EXE is closed.</p></form>
+          <div className="events-list"><div className="panel-heading">EVENT SCHEDULE <span>{activeEvents.length} RECORDS</span></div>{scheduledEvents.length === 0 ? <div className="empty-state"><span>◷</span><strong>NO EVENTS SAVED</strong><p>Add an important date to begin your personal calendar.</p></div> : scheduledEvents.map(({ event, next }) => <article className="event-card" key={event.id}><div className="event-card-main"><div className="event-card-meta"><span>{event.kind.toUpperCase()}</span><span>{event.recurrence === 'yearly' ? 'REPEATS YEARLY' : 'ONE TIME'}</span></div><h3>{event.title}</h3><p>{new Date(event.date + 'T00:00:00').toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })}</p></div><div className="event-countdown">{next ? <><strong>{next.daysUntil === 0 ? 'TODAY' : next.daysUntil + ' DAYS'}</strong><span>NEXT: {next.date}</span></> : <><strong>COMPLETED</strong><span>PAST ONE-TIME DATE</span></>}</div><div className="event-card-actions"><button className="secondary-button" aria-label={'EDIT ' + event.title} onClick={() => editEvent(event)}>EDIT</button><button className="secondary-button" onClick={() => void toggleEventReminder(event)}>{event.reminderEnabled ? 'REMINDER ON' : 'REMINDER OFF'}</button><button className="danger-button" onClick={() => void removeEvent(event.id)}>DELETE</button></div></article>)}</div>
         </section>}
 
         {activeApp === 'memories' && <section className="memory-layout">
