@@ -568,7 +568,8 @@ export default function App() {
 
   async function sendVoiceBlob(recording: Blob) {
     if (!activeProfile || !cloudUserId || pairStatus?.status !== 'active') return;
-    if (recording.size === 0) { showToast('No audio was recorded. Check microphone access and try again.'); return; }\n    const mimeType = (recording.type.split(';')[0] || 'audio/webm').toLowerCase();
+    if (recording.size === 0) { showToast('No audio was recorded. Check microphone access and try again.'); return; }
+    const mimeType = (recording.type.split(';')[0] || 'audio/webm').toLowerCase();
     const blob = new Blob([recording], { type: mimeType });
     const asset: MediaAsset = {
       id: makeId(),
