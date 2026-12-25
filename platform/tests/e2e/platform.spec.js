@@ -197,4 +197,30 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     }
   });
 
+
+  test('opens the multi-zone campaign, keeps later zones locked, and supports NPC branch dialogue', async ({ page }) => {
+    await bootAsGuest(page);
+    await page.getByRole('button', { name: /Pixel World/i }).click();
+    await expect(page.getByRole('heading', { name: 'The Signal Garden.' })).toBeVisible();
+
+    const neonZone = page.getByRole('button', { name: 'Zone 02 The Neon Ruins' });
+    const auroraZone = page.getByRole('button', { name: 'Zone 03 The Aurora Archive' });
+    await expect(neonZone).toBeDisabled();
+    await expect(auroraZone).toBeDisabled();
+
+    const controls = page.locator('.world-controls');
+    for (let step = 0; step < 3; step += 1) {
+      await controls.getByRole('button', { name: 'Move down' }).click();
+    }
+    await controls.getByRole('button', { name: 'Move right' }).click();
+    await controls.getByRole('button', { name: 'INTERACT / E' }).click();
+
+    const choices = page.locator('.world-dialogue-choices');
+    await expect(choices).toBeVisible();
+    await expect(choices.getByRole('button')).toHaveCount(3);
+    await choices.getByRole('button', { name: 'Ask where to begin' }).click();
+    await expect(page.locator('.world-dialogue p')).toContainText('Memory Shard');
+    await expect(neonZone).toBeDisabled();
+  });
+
 });
