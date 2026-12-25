@@ -90,7 +90,7 @@ test.describe('LOVE.EXE platform browser acceptance', () => {
     await page.getByRole('button', { name: /SAVE EVENT/i }).click();
     await expect(page.getByRole('heading', { name: 'Sample anniversary' })).toBeVisible();
     await expect(page.getByText('REPEATS YEARLY')).toBeVisible();
-    await expect(page.getByText('REMINDER ON')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'REMINDER ON' })).toBeVisible();
   });
 
   test('creates a local memory and exposes encrypted backup controls', async ({ page }) => {
