@@ -37,8 +37,9 @@ Last reviewed: 2026-12-25
 - [x] One playable region (Signal Garden) and one NPC interaction (Nova).
 - [x] Three collectible fragments and local per-player world save.
 - [x] Realtime paired-player positions and server-validated shared fragment collection.
-- [ ] Inventory system.
+- [x] Three-slot quest fragment inventory with shared collection state and recovered-item indicators.
 - [x] Per-player local checkpoint save/return with progress-preserving restore and validated encrypted-backup support.
+- [ ] General inventory for equipment, consumables and non-quest items.
 - [ ] Multiple regions/zones with persistent zone transitions.
 - [ ] Branching NPC dialogue, quest chains and main/optional endings.
 - [x] Quest completion now requires recovering all fragments and interacting at the central beacon; the broader story remains a compact prototype.
