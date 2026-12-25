@@ -56,7 +56,8 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
   const pairActive = pairStatus?.status === 'active' && Boolean(cloudUserId);
   const questComplete = worldProgress.questComplete || sharedQuestComplete;
   const canEnterZone = (zoneId: WorldZoneId) => isWorldZoneUnlocked(zoneId, worldProgressByZone, sharedCompletedZones);
-  const remainingItems = Math.max(0, zone.items.length - worldItems.length);
+  const collectedItemCount = zone.items.filter((item) => worldItems.includes(item.id)).length;
+  const remainingItems = zone.items.length - collectedItemCount;
   const completedCount = WORLD_ZONES.filter((item) => worldProgressByZone[item.id]?.questComplete || sharedCompletedZones.includes(item.id)).length;
 
   function saveProgress(next: WorldProgress, zoneId: WorldZoneId = activeZoneId) {
@@ -212,11 +213,12 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
       items: [...zone.items]
     });
     if (result.progress.x === worldProgress.x && result.progress.y === worldProgress.y) return;
+    const nextCollected = result.collectedItem
+      ? mergeWorldItems(worldProgress.collected, [result.collectedItem.id])
+      : mergeWorldItems(worldProgress.collected);
     const next = {
       ...worldProgress,
-      collected: result.collectedItem
-        ? mergeWorldItems(worldProgress.collected, [result.collectedItem.id])
-        : mergeWorldItems(worldProgress.collected),
+      collected: nextCollected,
       x: result.progress.x,
       y: result.progress.y
     };
@@ -224,8 +226,9 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
     if (result.collectedItem) {
       setWorldMessage('ITEM RECOVERED // ' + result.collectedItem.label + '.');
       setDialogueOpen(false);
-    } else if (worldItems.length === zone.items.length) {
-      setWorldMessage('All records found. Return to the central beacon at ' + zone.beacon.x + ',' + zone.beacon.y + ' and interact.');
+      if (zone.items.every((item) => nextCollected.includes(item.id))) {
+        setWorldMessage('ALL ITEMS RECOVERED // Return to the central beacon at ' + zone.beacon.x + ',' + zone.beacon.y + ' and interact.');
+      }
     }
   }
 
@@ -272,8 +275,9 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
       setWorldMessage('BEACON RESTORED // ' + zone.quest.title + ' is complete. The next zone is now available.');
       return;
     }
-    if (worldItems.length < zone.items.length) {
-      setWorldMessage('QUEST STATUS // ' + remainingItems + ' item(s) still missing. Explore the zone and return here.');
+    const missingItems = zone.items.filter((item) => !worldItems.includes(item.id));
+    if (missingItems.length > 0) {
+      setWorldMessage('QUEST STATUS // ' + missingItems.length + ' item(s) still missing. Explore the zone and return here.');
       return;
     }
     const completed = completeWorldQuestAtBeacon(
@@ -282,6 +286,10 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
       zone.items.map((item) => item.id),
       zone.beacon
     );
+    if (!completed.questComplete) {
+      setWorldMessage('QUEST VALIDATION FAILED // Required items are incomplete. Recheck the mission list.');
+      return;
+    }
     const next = {
       ...completed,
       zoneId: activeZoneId,
@@ -343,7 +351,7 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
       || sharedCompletedZones.includes(item.id)
     ) ? [{ id: item.quest.reward.id, label: item.quest.reward.label, glyph: item.quest.reward.glyph }] : [])
   ];
-  const progressPercent = Math.round((worldItems.length / zone.items.length) * 100);
+  const progressPercent = Math.round((collectedItemCount / zone.items.length) * 100);
 
   return (
     <section className="pixel-world-page">
@@ -409,7 +417,7 @@ export default function PixelWorld({ activeProfile, pairStatus, cloudUserId, loa
         </div>
 
         <aside className="world-side-panel">
-          <div className="panel-heading">MISSION STATUS <span>{questComplete ? 'COMPLETE' : worldItems.length === zone.items.length ? 'RETURN TO BEACON' : pairActive ? 'CO-OP ACTIVE' : 'IN PROGRESS'}</span></div>
+          <div className="panel-heading">MISSION STATUS <span>{questComplete ? 'COMPLETE' : collectedItemCount === zone.items.length ? 'RETURN TO BEACON' : pairActive ? 'CO-OP ACTIVE' : 'IN PROGRESS'}</span></div>
           <h3>{zone.quest.title}</h3>
           <p>{zone.quest.description}</p>
           <div className="world-progress-track" aria-label="Quest completion progress"><i style={{ width: progressPercent + '%' }} /></div>
