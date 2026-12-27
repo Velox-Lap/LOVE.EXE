@@ -94,3 +94,5 @@ body[data-reduce-motion="true"] .protocol-noise, body[data-reduce-motion="true"]
   .desktop-area > .widget-note { grid-area:3 / 1; align-self:stretch; }
   .desktop-area > .widget-status { grid-area:3 / 2; align-self:stretch; }
 }
+
+.letter-capsule { margin-top:18px; }

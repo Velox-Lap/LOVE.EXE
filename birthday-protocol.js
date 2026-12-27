@@ -206,7 +206,14 @@
     });
     $('#puzzleCounter').textContent = `FRAGMENT ${String(puzzleStep + 1).padStart(2,'0')} / 03`;
   }
+  // Keep the birthday question in step with the date saved in Settings.
+  function syncBirthdayQuestion() {
+    const date = String(readSettings().birthdayDate || defaults.birthdayDate).trim().toUpperCase();
+    const decoys = ['19 DECEMBER', '29 NOVEMBER', '14 FEBRUARY'].filter((option) => option !== date).slice(0, 2);
+    Object.assign(puzzle[1], { options: [...decoys, date], answer: 2, hint: 'Think of the birthday this surprise was made for.' });
+  }
   function runPuzzle() {
+    syncBirthdayQuestion();
     puzzleStep = 0; showStage('protocolPuzzle'); renderPuzzle();
   }
   function renderPuzzle() {

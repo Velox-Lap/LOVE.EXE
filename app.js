@@ -17,6 +17,19 @@
   const taskbarApps = $('#taskbarApps');
   const toastRegion = $('#toastRegion');
 
+  // Owner tools are hidden from visitors unless the address ends with ?owner=1.
+  // This avoids accidental edits; it is not access control.
+  const OWNER_MODE = new URLSearchParams(window.location.search).get('owner') === '1';
+  const OWNER_APPS = ['settings', 'creator'];
+  const isAppAvailable = (appId) => OWNER_MODE || !OWNER_APPS.includes(appId);
+  if (!OWNER_MODE) {
+    OWNER_APPS.forEach((appId) => $$(`[data-open="${appId}"], [data-command-app="${appId}"]`).forEach((button) => button.remove()));
+  }
+
+  // Time capsule: opens at midnight, Bangkok time. The text is visible in the source code.
+  const CAPSULE_OPENS_AT = new Date('2027-07-31T00:00:00+07:00');
+  const CAPSULE_TEXT = 'ครบหนึ่งปีแล้วนะ ขอบคุณที่ยังอยู่ในเรื่องราวนี้ด้วยกัน';
+
   const APP_META = {
     memories: { title: 'Memory Archive', icon: '▰', width: 690, height: 545 },
     timeline: { title: 'Our Timeline', icon: '▦', width: 620, height: 555 },
@@ -33,12 +46,12 @@
   const MEMORY_ITEMS = {
     first: {
       title: 'The First Chapter',
-      text: 'ช่วงแรกที่เราได้รู้จักกันในวันแรกของ ม.4 ลองแทนที่ข้อความนี้ด้วยเรื่องจริงที่คุณจำได้ เช่น บทสนทนาแรกหรือรายละเอียดเล็ก ๆ ที่ยังจำได้',
+      text: 'ช่วงแรกที่เราได้รู้จักกันในวันแรกของ ม.4 จุดเริ่มต้นของเรื่องราวทั้งหมด',
       art: '☼'
     },
     little: {
       title: 'Little Moments',
-      text: 'พื้นที่สำหรับเรื่องเล็ก ๆ ที่มีความหมาย อาจเป็นมุกตลก รูปถ่าย หรือวันธรรมดาที่กลายเป็นวันที่น่าจดจำ',
+      text: 'เรื่องเล็ก ๆ ในวันธรรมดา ที่พอนึกย้อนกลับไปแล้วกลายเป็นวันที่น่าจดจำ',
       art: '✿'
     },
     future: {
@@ -69,8 +82,8 @@
       { id: 'next-save-point', date: 'NEXT SAVE POINT', title: 'Something wonderful', body: 'บทต่อไปยังเขียนไม่เสร็จ และนั่นเป็นเรื่องดี', tag: 'COMING SOON', symbol: '＋' }
     ],
     memories: [
-      { id: 'first', title: 'The First Chapter', text: 'ช่วงแรกที่เราได้รู้จักกันในวันแรกของ ม.4 ลองแทนที่ข้อความนี้ด้วยเรื่องจริงที่คุณจำได้ เช่น บทสนทนาแรกหรือรายละเอียดเล็ก ๆ ที่ยังจำได้', art: '☼', tag: 'THE BEGINNING' },
-      { id: 'little', title: 'Little Moments', text: 'พื้นที่สำหรับเรื่องเล็ก ๆ ที่มีความหมาย อาจเป็นมุกตลก รูปถ่าย หรือวันธรรมดาที่กลายเป็นวันที่น่าจดจำ', art: '✿', tag: 'EVERYDAY MAGIC' },
+      { id: 'first', title: 'The First Chapter', text: 'ช่วงแรกที่เราได้รู้จักกันในวันแรกของ ม.4 จุดเริ่มต้นของเรื่องราวทั้งหมด', art: '☼', tag: 'THE BEGINNING' },
+      { id: 'little', title: 'Little Moments', text: 'เรื่องเล็ก ๆ ในวันธรรมดา ที่พอนึกย้อนกลับไปแล้วกลายเป็นวันที่น่าจดจำ', art: '✿', tag: 'EVERYDAY MAGIC' },
       { id: 'future', title: 'To Be Continued', text: 'ยังมีสถานที่ เพลง เกม และประสบการณ์อีกมากมายที่รอให้เราเพิ่มลงในคลังความทรงจำ', art: '✧', tag: 'UPCOMING MEMORIES' }
     ],
     letter: {
@@ -311,7 +324,7 @@
   }
 
   function openApp(appId) {
-    if (!APP_META[appId]) return;
+    if (!APP_META[appId] || !isAppAvailable(appId)) return;
     startMenu.hidden = true;
     const existing = openWindows.get(appId);
     if (existing) {
@@ -612,8 +625,18 @@
     loadUploads();
   }
 
+  function renderCapsule(win) {
+    const status = $('#capsuleStatus', win);
+    const body = $('#capsuleBody', win);
+    const remaining = CAPSULE_OPENS_AT - Date.now();
+    const open = remaining <= 0;
+    status.textContent = open ? 'UNLOCKED · 31.07.2027' : `LOCKED · OPENS 31.07.2027 · ${Math.ceil(remaining / 86400000)} DAYS LEFT`;
+    body.textContent = open ? CAPSULE_TEXT : 'จดหมายฉบับนี้จะเปิดได้ในวันครบรอบหนึ่งปี';
+  }
+
   function initializeLetters(win) {
     renderLetterContent(win);
+    renderCapsule(win);
     const area = $('#letterNote', win);
     const saved = $('#savedNote', win);
     const storageKey = 'love-exe-personal-note';
@@ -1095,12 +1118,12 @@
         'quote      — print a tiny reminder',
         'clear      — clear the terminal',
         'sudo love  — try a harmless easter egg',
-        'backup     — open content transfer settings'
+        ...(OWNER_MODE ? ['backup     — open content transfer settings'] : [])
       ],
       about: () => ['LOVE.EXE is a small, local-first digital gift.', 'Built with HTML, CSS and JavaScript. No external account required.'],
       whoami: () => ['USER_001', 'ROLE: THE PERSON THIS LITTLE WORLD WAS MADE FOR', 'PERMISSION: UNLIMITED CURIOSITY'],
       date: () => [new Date().toString()],
-      apps: () => Object.entries(APP_META).map(([id, meta]) => `${id.padEnd(11)} ${meta.title}`),
+      apps: () => Object.entries(APP_META).filter(([id]) => isAppAvailable(id)).map(([id, meta]) => `${id.padEnd(11)} ${meta.title}`),
       quote: () => [currentSettings.quote],
       'sudo love': () => ['ACCESS GRANTED.', 'There is no command for measuring how much a person matters. ♥']
     };
@@ -1119,11 +1142,11 @@
         output.replaceChildren();
       } else if (command === 'open') {
         const aliases = { memories: 'memories', timeline: 'timeline', letters: 'letters', terminal: 'terminal', arcade: 'arcade', game: 'arcade', music: 'music', lab: 'lab', secret: 'secret', settings: 'settings', creator: 'creator', studio: 'creator' };
-        if (aliases[argument]) {
+        if (aliases[argument] && isAppAvailable(aliases[argument])) {
           appendTerminalLine(output, `Launching ${argument}…`, 'terminal-result');
           openApp(aliases[argument]);
         } else appendTerminalLine(output, `Application not found: ${argument || '(empty)'}. Try: open memories`, 'terminal-result');
-      } else if (command === 'backup') {
+      } else if (command === 'backup' && OWNER_MODE) {
         appendTerminalLine(output, 'Opening content transfer center…', 'terminal-result');
         openApp('settings');
       } else if (command === 'theme' && THEME_MAP[argument]) {

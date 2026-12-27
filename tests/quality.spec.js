@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 
 async function enterDesktopThroughTestShortcut(page) {
-  await page.goto('/?test=1');
+  await page.goto('/?test=1&owner=1');
   await expect(page.locator('#protocolSkip')).toBeVisible();
   await page.locator('#protocolSkip').click();
   await expect(page.locator('#desktop')).toBeVisible();
@@ -168,3 +168,41 @@ for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [768, 102
     await expect(page.locator('.app-window[data-app-id="creator"]')).toBeVisible();
   });
 }
+
+test('owner tools are hidden from visitors', async ({ page }) => {
+  await page.goto('/?test=1');
+  await page.locator('#protocolSkip').click();
+  await expect(page.locator('#desktop')).toBeVisible();
+  await expect(page.locator('[data-open="settings"], [data-open="creator"], [data-command-app="settings"], [data-command-app="creator"]')).toHaveCount(0);
+  await page.locator('#commandButton').click();
+  await page.locator('#commandResults [data-command-app="terminal"]').click();
+  for (const command of ['open creator', 'open settings', 'backup']) {
+    await page.locator('#terminalInput').fill(command);
+    await page.locator('#terminalInput').press('Enter');
+  }
+  await expect(page.locator('.app-window[data-app-id="settings"], .app-window[data-app-id="creator"]')).toHaveCount(0);
+});
+
+for (const [now, state, text] of [
+  ['2027-07-30T23:59:00+07:00', 'LOCKED', 'จดหมายฉบับนี้จะเปิดได้'],
+  ['2027-07-31T00:01:00+07:00', 'UNLOCKED', 'ครบหนึ่งปีแล้วนะ']
+]) {
+  test(`time capsule is ${state.toLowerCase()} at ${now}`, async ({ page }) => {
+    await page.clock.setFixedTime(new Date(now));
+    await page.goto('/?test=1');
+    await page.locator('#protocolSkip').click();
+    await page.locator('.desktop-icon[data-open="letters"]').click();
+    await expect(page.locator('#capsuleStatus')).toContainText(state);
+    await expect(page.locator('#capsuleBody')).toContainText(text);
+  });
+}
+
+test('birthday question follows the date saved in Settings', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('love-exe-settings-v2', JSON.stringify({ birthdayDate: '5 May' })));
+  await page.goto('/');
+  await page.locator('#bootEnter').click();
+  await expect(page.locator('#protocolPuzzle')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: '31 JULY 2026', exact: true }).click();
+  await page.getByRole('button', { name: '5 MAY', exact: true }).click();
+  await expect(page.locator('#puzzleAnswerForm')).toBeVisible();
+});
