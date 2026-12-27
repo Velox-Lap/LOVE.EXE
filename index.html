@@ -236,9 +236,10 @@
 
   <template id="app-timeline">
     <div class="app-page timeline-page">
-      <div class="page-heading"><div><p class="eyebrow">DATABASE / RELATIONSHIP_LOG</p><h2>Our Timeline</h2><p class="page-subtitle">A story that keeps getting new chapters.</p></div><span class="heading-stamp">CHRONOLOGICAL</span></div>
-      <div class="timeline-list" id="timelineList" aria-live="polite"></div>
-      <p class="timeline-footnote">เนื้อหา Timeline แก้ไขได้จาก Creator Studio และจัดเก็บไว้ในเบราว์เซอร์นี้</p>
+      <div class="page-heading"><div><p class="eyebrow">REPOSITORY / OUR_STORY</p><h2>Our Timeline</h2><p class="page-subtitle">A story that keeps getting new chapters.</p></div><span class="heading-stamp">CHRONOLOGICAL</span></div>
+      <p class="git-command">$ git log --graph --reverse</p>
+      <div class="timeline-list git-log" id="timelineList" aria-live="polite"></div>
+      <p class="timeline-footnote">แต่ละ commit คือหนึ่งบทของเรื่องราว และยังมี commit ต่อไปเสมอ</p>
     </div>
   </template>
 

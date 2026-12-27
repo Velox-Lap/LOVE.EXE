@@ -442,6 +442,15 @@
     }
   }
 
+  // A short, stable id derived from the chapter text (FNV-1a). Display only.
+  function commitHash(item) {
+    let hash = 0x811c9dc5;
+    for (const character of `${item.id}|${item.date}|${item.title}|${item.body}`) {
+      hash = Math.imul(hash ^ character.codePointAt(0), 0x01000193) >>> 0;
+    }
+    return hash.toString(16).padStart(8, '0').slice(0, 7);
+  }
+
   function renderTimeline(win) {
     const list = $('#timelineList', win);
     if (!list) return;
@@ -453,14 +462,16 @@
       list.append(empty);
       return;
     }
-    currentStory.timeline.forEach((item) => {
+    currentStory.timeline.forEach((item, index) => {
       const article = document.createElement('article'); article.className = 'timeline-item';
       const node = document.createElement('span'); node.className = 'timeline-node'; node.textContent = item.symbol || '✦';
       const date = document.createElement('div'); date.className = 'timeline-date'; date.textContent = item.date;
       const title = document.createElement('h3'); title.textContent = item.title;
       const body = document.createElement('p'); body.textContent = item.body;
       const tag = document.createElement('span'); tag.className = 'timeline-tag'; tag.textContent = item.tag;
-      article.append(node, date, title, body, tag); list.append(article);
+      const commit = document.createElement('div'); commit.className = 'commit-line';
+      commit.textContent = `commit ${commitHash(item)}${index === currentStory.timeline.length - 1 ? ' (HEAD -> main)' : ''}`;
+      article.append(node, commit, date, title, body, tag); list.append(article);
     });
   }
 
@@ -1116,6 +1127,7 @@
         'open NAME  — open an application',
         'theme NAME — switch rose, mint or lavender',
         'quote      — print a tiny reminder',
+        'git log    — read our story as commits',
         'clear      — clear the terminal',
         'sudo love  — try a harmless easter egg',
         ...(OWNER_MODE ? ['backup     — open content transfer settings'] : [])
@@ -1125,6 +1137,9 @@
       date: () => [new Date().toString()],
       apps: () => Object.entries(APP_META).filter(([id]) => isAppAvailable(id)).map(([id, meta]) => `${id.padEnd(11)} ${meta.title}`),
       quote: () => [currentSettings.quote],
+      'git log': () => currentStory.timeline.length
+        ? currentStory.timeline.map((item) => `${commitHash(item)}  ${item.title}`)
+        : ['No commits yet.'],
       'sudo love': () => ['ACCESS GRANTED.', 'There is no command for measuring how much a person matters. ♥']
     };
 

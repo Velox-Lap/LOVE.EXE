@@ -206,3 +206,19 @@ test('birthday question follows the date saved in Settings', async ({ page }) =>
   await page.getByRole('button', { name: '5 MAY', exact: true }).click();
   await expect(page.locator('#puzzleAnswerForm')).toBeVisible();
 });
+
+test('timeline reads as a git log in the window and the terminal', async ({ page }) => {
+  await page.goto('/?test=1');
+  await page.locator('#protocolSkip').click();
+  await page.locator('.desktop-icon[data-open="timeline"]').click();
+  const commits = page.locator('#timelineList .commit-line');
+  await expect(commits).toHaveCount(3);
+  await expect(commits.first()).toHaveText(/^commit [0-9a-f]{7}$/);
+  await expect(commits.last()).toContainText('HEAD -> main');
+  const hash = (await commits.first().textContent()).split(' ')[1];
+  await page.locator('#commandButton').click();
+  await page.locator('#commandResults [data-command-app="terminal"]').click();
+  await page.locator('#terminalInput').fill('git log');
+  await page.locator('#terminalInput').press('Enter');
+  await expect(page.locator('#terminalOutput')).toContainText(`${hash}  First hello`);
+});
