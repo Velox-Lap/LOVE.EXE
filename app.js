@@ -540,7 +540,7 @@
     const grid = $('#memoryGrid', win);
     const fileInput = $('#memoryUpload', win);
     renderMemoryStories(win);
-    $('[data-memory]', win).forEach((button) => {
+    $$('[data-memory]', win).forEach((button) => {
       button.addEventListener('click', () => {
         const memory = currentStory.memories.find((item) => item.id === button.dataset.memory);
         if (memory) showSampleMemory(win, memory);

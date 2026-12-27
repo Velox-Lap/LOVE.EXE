@@ -77,3 +77,20 @@ body[data-reduce-motion="true"] .protocol-noise, body[data-reduce-motion="true"]
   .command-launcher { min-height:40px; }
   .protocol-primary,.protocol-footer-controls button { min-height:42px; }
 }
+
+/* Desktop layout: keep heading, icons and widgets in separate grid cells so nothing overlaps. */
+.desktop-area { display:grid; grid-template-columns:minmax(0,238px) minmax(0,218px) minmax(0,1fr) auto; grid-template-rows:auto 1fr auto auto; gap:20px 24px; padding:36px 5.5% 20px 7.2%; overflow:auto; }
+.desktop-area > .desktop-heading { position:static; grid-area:1 / 1 / 2 / 4; }
+.desktop-area > .desktop-icons { position:static; grid-area:1 / 4 / 5 / 5; align-self:start; }
+.desktop-area > .desktop-widget { position:relative; inset:auto; width:auto; align-self:end; }
+.desktop-area > .widget-note { grid-area:3 / 1; }
+.desktop-area > .widget-status { grid-area:3 / 2; }
+.desktop-area > .desktop-hint { position:static; grid-area:4 / 1 / 5 / 4; justify-self:center; transform:none; }
+
+@media (max-width:760px) {
+  .desktop-area { grid-template-columns:repeat(2,minmax(0,1fr)); grid-template-rows:auto auto auto; align-content:start; gap:18px 12px; padding:20px 5% 16px; }
+  .desktop-area > .desktop-heading { grid-area:1 / 1 / 2 / 3; max-width:100%; }
+  .desktop-area > .desktop-icons { grid-area:2 / 1 / 3 / 3; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px 4px; }
+  .desktop-area > .widget-note { grid-area:3 / 1; align-self:stretch; }
+  .desktop-area > .widget-status { grid-area:3 / 2; align-self:stretch; }
+}

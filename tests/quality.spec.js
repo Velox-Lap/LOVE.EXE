@@ -136,3 +136,35 @@ test('PWA manifest and Service Worker app shell are available in Chromium', asyn
   expect(cachedPaths.some((pathname) => pathname.endsWith('/creator-studio.css'))).toBeTruthy();
   expect(cachedPaths.some((pathname) => pathname.endsWith('/assets/icon-192.png'))).toBeTruthy();
 });
+
+test('Memory Archive opens a card and accepts a photo', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  await enterDesktopThroughTestShortcut(page);
+  await page.locator('#commandButton').click();
+  await page.locator('#commandResults [data-command-app="memories"]').click();
+  await page.locator('.memory-card').first().click();
+  await expect(page.locator('.detail-close')).toBeVisible();
+  await page.locator('.detail-close').click();
+  await page.locator('#memoryUpload').setInputFiles('assets/icon-192.png');
+  await expect(page.locator('.uploaded-memory')).toHaveCount(1);
+  expect(pageErrors).toEqual([]);
+});
+
+for (const [width, height] of [[1920, 1080], [1366, 768], [1280, 720], [768, 1024], [390, 844], [360, 640]]) {
+  test(`desktop items do not overlap at ${width}x${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await enterDesktopThroughTestShortcut(page);
+    const overlaps = await page.evaluate(() => {
+      const items = [...document.querySelectorAll('.desktop-heading, .desktop-icon, .desktop-widget')]
+        .map((element) => ({ name: element.textContent.trim().slice(0, 20), box: element.getBoundingClientRect() }));
+      return items.flatMap((a, i) => items.slice(i + 1)
+        .filter((b) => a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1)
+        .map((b) => `${a.name} / ${b.name}`));
+    });
+    expect(overlaps).toEqual([]);
+    // Every app must be reachable by clicking its own icon (scrolling if needed).
+    await page.locator('.desktop-icon[data-open="creator"]').click();
+    await expect(page.locator('.app-window[data-app-id="creator"]')).toBeVisible();
+  });
+}
