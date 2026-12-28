@@ -1,0 +1,55 @@
+name: LOVE.EXE Platform CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "platform/**"
+      - ".github/workflows/platform-ci.yml"
+  push:
+    branches:
+      - "feat/**"
+    paths:
+      - "platform/**"
+      - ".github/workflows/platform-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  platform-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure Git object format
+        run: git config --global init.defaultObjectFormat sha256
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        working-directory: platform
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium browser
+        working-directory: platform
+        run: npx playwright install --with-deps chromium
+      - name: Dependency security report
+        working-directory: platform
+        run: |
+          npm audit --json > audit-report.json || true
+          node -e "const r=require('./audit-report.json'); console.log('VULNERABILITY SUMMARY', JSON.stringify(r.metadata?.vulnerabilities)); for (const [name, item] of Object.entries(r.vulnerabilities || {})) console.log('DEPENDENCY', name, 'SEVERITY', item.severity, 'DIRECT', item.isDirect, 'RANGE', item.range, 'FIX', JSON.stringify(item.fixAvailable), 'VIA', JSON.stringify(item.via.map(v => typeof v === 'string' ? v : {title:v.title, range:v.range, url:v.url})));"
+      - name: Unit tests
+        working-directory: platform
+        run: npm test
+      - name: Enforce high-severity dependency audit
+        working-directory: platform
+        run: npm audit --audit-level=high
+      - name: Type-check and build
+        working-directory: platform
+        run: npm run build
+      - name: Platform multi-viewport browser acceptance
+        working-directory: platform
+        run: npx playwright test --config playwright.config.js
